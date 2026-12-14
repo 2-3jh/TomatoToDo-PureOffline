@@ -56,6 +56,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 private val LocalClockAccentColor = compositionLocalOf { Color.White }
+private val LocalClockFontFamily = compositionLocalOf<FontFamily?> { null }
 
 @Composable
 fun FocusClockFace(
@@ -78,6 +79,7 @@ fun FocusClockFace(
 
     CompositionLocalProvider(
         LocalClockAccentColor provides accentColor,
+        LocalClockFontFamily provides customFontFamily,
         LocalTextStyle provides LocalTextStyle.current.let { base ->
             if (customFontFamily != null) base.copy(fontFamily = customFontFamily, color = accentColor)
             else base.copy(color = accentColor)
@@ -144,6 +146,8 @@ private fun DigitalLedClock(
     statusLabel: String,
     modifier: Modifier
 ) {
+    val accent = LocalClockAccentColor.current
+    val customFont = LocalClockFontFamily.current
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
@@ -156,8 +160,8 @@ private fun DigitalLedClock(
             text = formatted,
             fontSize = 60.sp,
             fontWeight = FontWeight.ExtraBold,
-            fontFamily = FontFamily.Monospace,
-            color = Color(0xFF00E5FF)
+            fontFamily = customFont ?: FontFamily.Monospace,
+            color = if (accent == Color.White) Color(0xFF00E5FF) else accent
         )
         Spacer(Modifier.height(8.dp))
         Text(todoName, fontSize = 15.sp, color = Color.White.copy(alpha = 0.9f))
@@ -316,7 +320,7 @@ private fun FlipHalfDigit(
     }
     val accent = LocalClockAccentColor.current
     val digitColor = if (accent == Color.White) Color(0xFFF3F4F6) else accent
-    val effectiveFont = LocalTextStyle.current.fontFamily ?: FontFamily.Monospace
+    val effectiveFont = LocalClockFontFamily.current ?: FontFamily.Monospace
     Box(
         modifier = modifier.background(bgBrush),
         contentAlignment = Alignment.Center
@@ -362,7 +366,15 @@ private fun DoodleClockFace(
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(formatted, fontSize = 50.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Cursive, color = Color(0xFFFFF8E1))
+            val doodleFont = LocalClockFontFamily.current ?: FontFamily.Cursive
+            val accent = LocalClockAccentColor.current
+            Text(
+                formatted,
+                fontSize = 50.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = doodleFont,
+                color = if (accent == Color.White) Color(0xFFFFF8E1) else accent
+            )
             Text(todoName, fontSize = 15.sp, color = Color.White)
             Text(statusLabel, fontSize = 12.sp, color = Color(0xFFFFE082))
         }
@@ -442,7 +454,15 @@ private fun MatrixRainClock(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(formatted, fontSize = 54.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, color = Color(0xFF00FF66))
+            val matrixFont = LocalClockFontFamily.current ?: FontFamily.Monospace
+            val accent = LocalClockAccentColor.current
+            Text(
+                formatted,
+                fontSize = 54.sp,
+                fontFamily = matrixFont,
+                fontWeight = FontWeight.Bold,
+                color = if (accent == Color.White) Color(0xFF00FF66) else accent
+            )
             Text(todoName, fontSize = 14.sp, color = Color(0xFFB9F6CA))
             Text(statusLabel, fontSize = 11.sp, color = Color(0xFF00E676))
         }

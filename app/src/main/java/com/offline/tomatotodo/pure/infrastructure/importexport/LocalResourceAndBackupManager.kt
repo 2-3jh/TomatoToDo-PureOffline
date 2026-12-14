@@ -62,6 +62,7 @@ class LocalResourceAndBackupManager(
         val FONTS = stringSetPreferencesKey("imported_fonts")
         val SELECTED_CUSTOM_WP = stringPreferencesKey("selected_custom_wallpaper_path")
         val SELECTED_CUSTOM_FONT = stringPreferencesKey("selected_custom_font_path")
+        val MAIN_BG_SPEC = stringPreferencesKey("main_background_spec")
     }
 
     val themeColorArgb: StateFlow<Int> = app.resourceDataStore.data
@@ -91,6 +92,18 @@ class LocalResourceAndBackupManager(
     val selectedCustomFontPath: StateFlow<String?> = app.resourceDataStore.data
         .map { it[Keys.SELECTED_CUSTOM_FONT]?.takeIf { p -> p.isNotBlank() && File(p).exists() } }
         .stateIn(scope, SharingStarted.Eagerly, null)
+
+    val mainBackgroundSpec: StateFlow<String?> = app.resourceDataStore.data
+        .map { it[Keys.MAIN_BG_SPEC]?.takeIf { s -> s.isNotBlank() } }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    fun setMainBackgroundSpec(spec: String?) {
+        scope.launch {
+            app.resourceDataStore.edit { prefs ->
+                if (spec == null) prefs.remove(Keys.MAIN_BG_SPEC) else prefs[Keys.MAIN_BG_SPEC] = spec
+            }
+        }
+    }
 
     fun setSelectedCustomWallpaperPath(path: String?) {
         scope.launch {

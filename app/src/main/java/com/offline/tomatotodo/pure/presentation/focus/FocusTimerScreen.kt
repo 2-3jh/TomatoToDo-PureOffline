@@ -298,10 +298,10 @@ fun FocusTimerScreen(
                     modifier = Modifier.fillMaxSize()
                 )
             } else {
-                AmbientWallpaperBackground(wallpaper = wallpaper)
+                AmbientWallpaperBackground(wallpaper = wallpaper, isLandscape = currentlyLandscape)
             }
         } else {
-            AmbientWallpaperBackground(wallpaper = wallpaper)
+            AmbientWallpaperBackground(wallpaper = wallpaper, isLandscape = currentlyLandscape)
         }
         Box(
             modifier = Modifier
@@ -1050,12 +1050,14 @@ private fun AudioMixerSheetContent(
 }
 
 @Composable
-private fun AmbientWallpaperBackground(wallpaper: AmbientWallpaper) {
+private fun AmbientWallpaperBackground(wallpaper: AmbientWallpaper, isLandscape: Boolean = false) {
     when (wallpaper) {
         AmbientWallpaper.AI_AURORA_CABIN -> StaticWallpaperImage(R.drawable.bg_aurora_cabin)
         AmbientWallpaper.AI_LOFI_STUDY -> StaticWallpaperImage(R.drawable.bg_lofi_rain_study)
         AmbientWallpaper.AI_ZEN_BAMBOO -> StaticWallpaperImage(R.drawable.bg_zen_bamboo)
-        AmbientWallpaper.AI_TWILIGHT_OCEAN -> StaticWallpaperImage(R.drawable.bg_twilight_ocean)
+        AmbientWallpaper.AI_TWILIGHT_OCEAN -> StaticWallpaperImage(
+            if (isLandscape) R.drawable.bg_twilight_ocean else R.drawable.bg_twilight_ocean_port
+        )
         AmbientWallpaper.SEASON_SPRING -> StaticWallpaperImage(R.drawable.pic_season_1)
         AmbientWallpaper.SEASON_SUMMER -> StaticWallpaperImage(R.drawable.pic_season_2)
         AmbientWallpaper.SEASON_AUTUMN -> StaticWallpaperImage(R.drawable.pic_season_3)

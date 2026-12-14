@@ -1,5 +1,6 @@
 package com.offline.tomatotodo.pure.presentation
 
+import android.graphics.BitmapFactory
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -64,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -148,6 +150,8 @@ fun TomatoPureMainScreen(
     val collections by viewModel.collections.collectAsState()
     val errorMsg by viewModel.errorMessage.collectAsState()
     val timerSnapshot by viewModel.timerController.snapshot.collectAsState()
+    val mainBgSpec by container.resourceManager.mainBackgroundSpec.collectAsState()
+    val darkMode by container.resourceManager.darkMode.collectAsState()
 
     if (showFocusScreen) {
         FocusTimerScreen(
@@ -167,8 +171,52 @@ fun TomatoPureMainScreen(
 
     val tabTitles = listOf("待办", "待办集", "统计数据", "我的")
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (mainBgSpec != null) {
+            val spec = mainBgSpec!!
+            if (spec.startsWith("file:")) {
+                val bmp = remember(spec) {
+                    runCatching { BitmapFactory.decodeFile(spec.removePrefix("file:")) }.getOrNull()
+                }
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            } else {
+                val resId = when (spec) {
+                    "res:twilight_port" -> R.drawable.bg_twilight_ocean_port
+                    "res:spring" -> R.drawable.pic_season_1
+                    "res:summer" -> R.drawable.pic_season_2
+                    "res:autumn" -> R.drawable.pic_season_3
+                    "res:winter" -> R.drawable.pic_season_4
+                    "res:anime" -> R.drawable.pic_manhua_7
+                    "res:minimal" -> R.drawable.pic_simple_5
+                    else -> R.drawable.bg_twilight_ocean_port
+                }
+                Image(
+                    painter = painterResource(resId),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        if (darkMode) Color.Black.copy(alpha = 0.55f)
+                        else Color.White.copy(alpha = 0.35f)
+                    )
+            )
+        }
+
+        Scaffold(
+            containerColor = if (mainBgSpec != null) Color.Transparent else MaterialTheme.colorScheme.background,
+            snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -284,6 +332,7 @@ fun TomatoPureMainScreen(
                 }
             }
         }
+    }
     }
 
     if (showAddTodoDialog) {
