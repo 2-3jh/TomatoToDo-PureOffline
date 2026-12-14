@@ -21,7 +21,9 @@ class CreateTodoUseCase(
         kind: TodoKind,
         collectionId: CollectionId? = null,
         hideNextDayAfterComplete: Boolean = false,
-        cardBgResIndex: Int = 0
+        cardBgResIndex: Int = 0,
+        estimatedPomodoros: Int = 1,
+        priority: Int = 0
     ): Result<TodoId> {
         val validName = TodoName.create(rawName).getOrElse { return Result.failure(it) }
         if (todoRepository.existsByName(validName.value)) {
@@ -40,7 +42,9 @@ class CreateTodoUseCase(
             collectionId = collectionId,
             hideNextDayAfterComplete = hideNextDayAfterComplete,
             cardBgResIndex = cardBgResIndex.coerceIn(0, 7),
-            createdAtMillis = clockProvider.nowMillis()
+            createdAtMillis = clockProvider.nowMillis(),
+            estimatedPomodoros = estimatedPomodoros.coerceAtLeast(1),
+            priority = priority.coerceIn(0, 2)
         )
         return Result.success(todoRepository.save(item))
     }
@@ -114,7 +118,9 @@ class UpdateTodoUseCase(
         timingMode: TimingMode,
         kind: TodoKind,
         collectionId: CollectionId? = null,
-        hideNextDayAfterComplete: Boolean = false
+        hideNextDayAfterComplete: Boolean = false,
+        estimatedPomodoros: Int = existing.estimatedPomodoros,
+        priority: Int = existing.priority
     ): Result<Unit> {
         val validName = TodoName.create(rawName).getOrElse { return Result.failure(it) }
         if (todoRepository.existsByName(validName.value, excludeId = existing.id)) {
@@ -132,7 +138,9 @@ class UpdateTodoUseCase(
                 timingMode = timingMode,
                 kind = normalizedKind,
                 collectionId = collectionId,
-                hideNextDayAfterComplete = hideNextDayAfterComplete
+                hideNextDayAfterComplete = hideNextDayAfterComplete,
+                estimatedPomodoros = estimatedPomodoros.coerceAtLeast(1),
+                priority = priority.coerceIn(0, 2)
             )
         )
         return Result.success(Unit)

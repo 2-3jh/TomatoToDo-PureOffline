@@ -34,7 +34,10 @@ data class TodoEntity(
     val sortOrder: Int,
     val cardBgResIndex: Int,
     val cardBgUri: String?,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val estimatedPomodoros: Int = 1,
+    val completedPomodoros: Int = 0,
+    val priority: Int = 0
 )
 
 @Entity(tableName = "todo_collections")
@@ -105,7 +108,10 @@ fun TodoEntity.toDomain(): TodoItem {
         sortOrder = sortOrder,
         cardBgResIndex = cardBgResIndex,
         cardBgUri = cardBgUri,
-        createdAtMillis = createdAtMillis
+        createdAtMillis = createdAtMillis,
+        estimatedPomodoros = estimatedPomodoros.coerceAtLeast(1),
+        completedPomodoros = completedPomodoros.coerceAtLeast(0),
+        priority = priority.coerceIn(0, 2)
     )
 }
 
@@ -135,7 +141,10 @@ fun TodoItem.toEntity(): TodoEntity {
             sortOrder = sortOrder,
             cardBgResIndex = cardBgResIndex,
             cardBgUri = cardBgUri,
-            createdAtMillis = createdAtMillis
+            createdAtMillis = createdAtMillis,
+            estimatedPomodoros = estimatedPomodoros,
+            completedPomodoros = completedPomodoros,
+            priority = priority
         )
         is TodoKind.Goal -> TodoEntity(
             id = id.value,
@@ -156,7 +165,10 @@ fun TodoItem.toEntity(): TodoEntity {
             sortOrder = sortOrder,
             cardBgResIndex = cardBgResIndex,
             cardBgUri = cardBgUri,
-            createdAtMillis = createdAtMillis
+            createdAtMillis = createdAtMillis,
+            estimatedPomodoros = estimatedPomodoros,
+            completedPomodoros = completedPomodoros,
+            priority = priority
         )
         is TodoKind.Habit -> TodoEntity(
             id = id.value,
@@ -177,7 +189,10 @@ fun TodoItem.toEntity(): TodoEntity {
             sortOrder = sortOrder,
             cardBgResIndex = cardBgResIndex,
             cardBgUri = cardBgUri,
-            createdAtMillis = createdAtMillis
+            createdAtMillis = createdAtMillis,
+            estimatedPomodoros = estimatedPomodoros,
+            completedPomodoros = completedPomodoros,
+            priority = priority
         )
     }
 }

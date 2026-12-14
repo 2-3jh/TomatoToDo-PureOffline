@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TodoDao {
-    @Query("SELECT * FROM todo_items WHERE collectionId IS NULL ORDER BY isCompletedToday ASC, sortOrder ASC, id DESC")
+    @Query("SELECT * FROM todo_items WHERE collectionId IS NULL ORDER BY isCompletedToday ASC, priority DESC, sortOrder ASC, id DESC")
     fun observeInbox(): Flow<List<TodoEntity>>
 
     @Query("SELECT * FROM todo_items WHERE collectionId = :collectionId ORDER BY isCompletedToday ASC, sortOrder ASC, id DESC")
@@ -80,7 +80,7 @@ interface FutureEventDao {
 
 @Database(
     entities = [TodoEntity::class, CollectionEntity::class, FocusRecordEntity::class, FutureEventEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -88,4 +88,14 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun collectionDao(): CollectionDao
     abstract fun focusRecordDao(): FocusRecordDao
     abstract fun futureEventDao(): FutureEventDao
+
+    companion object {
+        val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE todo_items ADD COLUMN estimatedPomodoros INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE todo_items ADD COLUMN completedPomodoros INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE todo_items ADD COLUMN priority INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+    }
 }

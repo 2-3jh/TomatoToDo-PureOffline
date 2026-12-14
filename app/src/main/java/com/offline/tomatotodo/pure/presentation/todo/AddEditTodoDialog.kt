@@ -56,7 +56,9 @@ fun AddEditTodoDialog(
         timingMode: TimingMode,
         kind: TodoKind,
         hideNextDayAfterComplete: Boolean,
-        collectionId: CollectionId?
+        collectionId: CollectionId?,
+        estimatedPomodoros: Int,
+        priority: Int
     ) -> Unit
 ) {
     var name by remember { mutableStateOf(initialTodo?.name?.value ?: "") }
@@ -103,6 +105,8 @@ fun AddEditTodoDialog(
     }
 
     var selectedCollectionId by remember { mutableStateOf(initialCollectionId) }
+    var estimatedPomosText by remember { mutableStateOf((initialTodo?.estimatedPomodoros ?: 1).toString()) }
+    var priority by remember { mutableIntStateOf(initialTodo?.priority ?: 0) }
     var showAdvanced by remember { mutableStateOf(false) }
     var hideNextDay by remember { mutableStateOf(initialTodo?.hideNextDayAfterComplete ?: false) }
 
@@ -150,7 +154,8 @@ fun AddEditTodoDialog(
                             )
                             else -> TodoKind.Normal
                         }
-                        onConfirm(name, timing, kind, hideNextDay, selectedCollectionId)
+                        val estPomos = estimatedPomosText.toIntOrNull()?.coerceIn(1, 30) ?: 1
+                        onConfirm(name, timing, kind, hideNextDay, selectedCollectionId, estPomos, priority)
                     }) {
                         Icon(Icons.Default.Check, contentDescription = "确定")
                     }
@@ -304,6 +309,25 @@ fun AddEditTodoDialog(
                 }
 
                 if (showAdvanced) {
+                    Spacer(Modifier.height(6.dp))
+                    Text("优先级", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0 to "普通", 1 to "重要", 2 to "重要紧急").forEach { (p, label) ->
+                            FilterChip(
+                                selected = priority == p,
+                                onClick = { priority = p },
+                                label = { Text(label) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = estimatedPomosText,
+                        onValueChange = { estimatedPomosText = it.filter(Char::isDigit) },
+                        label = { Text("预计番茄钟数 (1-30)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,

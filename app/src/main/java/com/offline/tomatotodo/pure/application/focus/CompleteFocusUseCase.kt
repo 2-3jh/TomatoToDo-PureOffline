@@ -50,6 +50,7 @@ class CompleteFocusUseCase(
         todoRepository.update(
             item.copy(
                 isCompletedToday = true,
+                completedPomodoros = item.completedPomodoros + 1,
                 kind = updatedKind
             )
         )

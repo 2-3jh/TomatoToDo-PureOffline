@@ -152,6 +152,7 @@ fun TomatoPureMainScreen(
     if (showFocusScreen) {
         FocusTimerScreen(
             controller = viewModel.timerController,
+            resourceManager = container.resourceManager,
             onMinimize = { onShowFocusScreenChange(false) }
         )
         return
@@ -252,6 +253,7 @@ fun TomatoPureMainScreen(
                 )
                 2 -> StatsAndCheckInScreen(
                     viewModel = viewModel,
+                    resourceManager = container.resourceManager,
                     onShowMessage = { viewModel.showMessage(it) }
                 )
                 3 -> ProfileAndToolsScreen(
@@ -292,8 +294,8 @@ fun TomatoPureMainScreen(
                 showAddTodoDialog = false
                 presetCollectionId = null
             },
-            onConfirm = { name, timing, kind, hideNextDay, colId ->
-                viewModel.createTodo(name, timing, kind, hideNextDay, colId) {
+            onConfirm = { name, timing, kind, hideNextDay, colId, estPomos, priority ->
+                viewModel.createTodo(name, timing, kind, hideNextDay, colId, estPomos, priority) {
                     showAddTodoDialog = false
                     presetCollectionId = null
                 }
@@ -306,8 +308,8 @@ fun TomatoPureMainScreen(
             initialTodo = target,
             collections = collections,
             onDismiss = { editingTodo = null },
-            onConfirm = { name, timing, kind, hideNextDay, colId ->
-                viewModel.updateTodo(target, name, timing, kind, hideNextDay, colId) {
+            onConfirm = { name, timing, kind, hideNextDay, colId, estPomos, priority ->
+                viewModel.updateTodo(target, name, timing, kind, hideNextDay, colId, estPomos, priority) {
                     editingTodo = null
                 }
             }
@@ -507,11 +509,19 @@ private fun TodoListTab(
 }
 
 private fun formatSubtitle(item: TodoItem): String {
+    val priPrefix = when (item.priority) {
+        2 -> "[紧急] "
+        1 -> "[重要] "
+        else -> ""
+    }
     val timeStr = when (val m = item.timingMode) {
         is TimingMode.Countdown -> "${m.minutes}分钟"
         TimingMode.CountUp -> "正向计时"
         TimingMode.NoTimer -> "不计时"
     }
+    val pomoStr = if (item.estimatedPomodoros > 1 || item.completedPomodoros > 0) {
+        " · ${item.completedPomodoros}/${item.estimatedPomodoros}🍅"
+    } else ""
     val kindStr = when (val k = item.kind) {
         is TodoKind.Normal -> ""
         is TodoKind.Goal -> {
@@ -520,7 +530,7 @@ private fun formatSubtitle(item: TodoItem): String {
         }
         is TodoKind.Habit -> " · 习惯 ${k.completedCount}/${k.targetCount} 次"
     }
-    return "$timeStr$kindStr"
+    return "$priPrefix$timeStr$pomoStr$kindStr"
 }
 
 @Composable

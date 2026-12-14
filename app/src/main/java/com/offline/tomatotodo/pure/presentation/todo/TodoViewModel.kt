@@ -71,6 +71,8 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
         kind: TodoKind,
         hideNextDayAfterComplete: Boolean,
         collectionId: CollectionId? = null,
+        estimatedPomodoros: Int = 1,
+        priority: Int = 0,
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
@@ -81,7 +83,9 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
                 kind = kind,
                 collectionId = collectionId,
                 hideNextDayAfterComplete = hideNextDayAfterComplete,
-                cardBgResIndex = idx
+                cardBgResIndex = idx,
+                estimatedPomodoros = estimatedPomodoros,
+                priority = priority
             )
             result.onSuccess { onSuccess() }
                 .onFailure { _errorMessage.value = it.message ?: "创建失败" }
@@ -159,6 +163,8 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
         kind: TodoKind,
         hideNextDayAfterComplete: Boolean,
         collectionId: CollectionId?,
+        estimatedPomodoros: Int = existing.estimatedPomodoros,
+        priority: Int = existing.priority,
         onSuccess: () -> Unit
     ) {
         viewModelScope.launch {
@@ -168,7 +174,9 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
                 timingMode = timingMode,
                 kind = kind,
                 collectionId = collectionId,
-                hideNextDayAfterComplete = hideNextDayAfterComplete
+                hideNextDayAfterComplete = hideNextDayAfterComplete,
+                estimatedPomodoros = estimatedPomodoros,
+                priority = priority
             )
             result.onSuccess { onSuccess() }
                 .onFailure { _errorMessage.value = it.message ?: "更新失败" }

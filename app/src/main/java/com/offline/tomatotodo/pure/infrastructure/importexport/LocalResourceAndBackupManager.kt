@@ -7,6 +7,7 @@ import android.provider.OpenableColumns
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.offline.tomatotodo.pure.application.importexport.BackupCodec
@@ -59,6 +60,8 @@ class LocalResourceAndBackupManager(
         val WALLPAPERS = stringSetPreferencesKey("imported_wallpapers")
         val AUDIOS = stringSetPreferencesKey("imported_audios")
         val FONTS = stringSetPreferencesKey("imported_fonts")
+        val SELECTED_CUSTOM_WP = stringPreferencesKey("selected_custom_wallpaper_path")
+        val SELECTED_CUSTOM_FONT = stringPreferencesKey("selected_custom_font_path")
     }
 
     val themeColorArgb: StateFlow<Int> = app.resourceDataStore.data
@@ -80,6 +83,30 @@ class LocalResourceAndBackupManager(
     val importedFonts: StateFlow<List<ImportedResource>> = app.resourceDataStore.data
         .map { parseResourceSet(it[Keys.FONTS]) }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    val selectedCustomWallpaperPath: StateFlow<String?> = app.resourceDataStore.data
+        .map { it[Keys.SELECTED_CUSTOM_WP]?.takeIf { p -> p.isNotBlank() && File(p).exists() } }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    val selectedCustomFontPath: StateFlow<String?> = app.resourceDataStore.data
+        .map { it[Keys.SELECTED_CUSTOM_FONT]?.takeIf { p -> p.isNotBlank() && File(p).exists() } }
+        .stateIn(scope, SharingStarted.Eagerly, null)
+
+    fun setSelectedCustomWallpaperPath(path: String?) {
+        scope.launch {
+            app.resourceDataStore.edit { prefs ->
+                if (path == null) prefs.remove(Keys.SELECTED_CUSTOM_WP) else prefs[Keys.SELECTED_CUSTOM_WP] = path
+            }
+        }
+    }
+
+    fun setSelectedCustomFontPath(path: String?) {
+        scope.launch {
+            app.resourceDataStore.edit { prefs ->
+                if (path == null) prefs.remove(Keys.SELECTED_CUSTOM_FONT) else prefs[Keys.SELECTED_CUSTOM_FONT] = path
+            }
+        }
+    }
 
     fun setThemeColor(colorArgb: Int) {
         scope.launch {

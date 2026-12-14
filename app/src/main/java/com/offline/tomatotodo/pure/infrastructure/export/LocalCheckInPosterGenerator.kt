@@ -3,10 +3,12 @@ package com.offline.tomatotodo.pure.infrastructure.export
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -28,26 +30,33 @@ object LocalCheckInPosterGenerator {
         todayMinutes: Int,
         streakDays: Int,
         totalDays: Int,
-        quote: String
+        quote: String,
+        customBgPath: String? = null
     ): Bitmap {
         val width = 1080
         val height = 1480
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
-        // Gradient sky background
-        val bgPaint = Paint().apply {
-            shader = LinearGradient(
-                0f, 0f, width.toFloat(), height.toFloat(),
-                intArrayOf(
-                    Color.parseColor("#1A2980"),
-                    Color.parseColor("#26D0CE")
-                ),
-                null,
-                Shader.TileMode.CLAMP
-            )
+        val customBg = customBgPath?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() }
+        if (customBg != null) {
+            canvas.drawBitmap(customBg, null, Rect(0, 0, width, height), null)
+            val dim = Paint().apply { color = Color.argb(90, 0, 0, 0) }
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dim)
+        } else {
+            val bgPaint = Paint().apply {
+                shader = LinearGradient(
+                    0f, 0f, width.toFloat(), height.toFloat(),
+                    intArrayOf(
+                        Color.parseColor("#1A2980"),
+                        Color.parseColor("#26D0CE")
+                    ),
+                    null,
+                    Shader.TileMode.CLAMP
+                )
+            }
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
         }
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
         // Card container
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

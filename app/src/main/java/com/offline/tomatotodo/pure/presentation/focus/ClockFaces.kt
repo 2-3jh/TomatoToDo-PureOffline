@@ -26,8 +26,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,7 @@ fun FocusClockFace(
     progress: Float,
     todoName: String,
     statusLabel: String,
+    customFontFamily: FontFamily? = null,
     modifier: Modifier = Modifier
 ) {
     val totalSec = (displayMillis / 1000L).coerceAtLeast(0L)
@@ -62,18 +65,26 @@ fun FocusClockFace(
     val ss = (totalSec % 60L).toInt()
     val formatted = String.format("%02d:%02d", mm, ss)
 
-    when (style) {
-        ClockStyle.STANDARD_RING -> StandardRingClock(formatted, progress, todoName, statusLabel, modifier)
-        ClockStyle.DIGITAL_LED -> DigitalLedClock(formatted, todoName, statusLabel, modifier)
-        ClockStyle.FLIP_CLOCK -> FlipClockFace(mm, ss, todoName, statusLabel, modifier)
-        ClockStyle.DOODLE -> DoodleClockFace(formatted, progress, todoName, statusLabel, modifier)
-        ClockStyle.MINIMAL_DIAL -> MinimalDialClock(formatted, progress, todoName, statusLabel, modifier)
-        ClockStyle.MATRIX_RAIN -> MatrixRainClock(formatted, todoName, statusLabel, modifier)
-        ClockStyle.FIREWORK_PARTICLES -> FireworkParticlesClock(formatted, progress, todoName, statusLabel, modifier)
-        ClockStyle.JELLY_BUBBLES -> JellyBubblesClock(formatted, progress, todoName, statusLabel, modifier)
-        ClockStyle.FLOW_POSTER -> FlowPosterClock(formatted, todoName, statusLabel, modifier)
-        ClockStyle.MINIMAL_DOTS -> MinimalDotsClock(formatted, progress, todoName, statusLabel, modifier)
-        ClockStyle.ANALOG_CLOCK -> AnalogClockFace(mm, ss, formatted, todoName, statusLabel, modifier)
+    CompositionLocalProvider(
+        LocalTextStyle provides if (customFontFamily != null) {
+            LocalTextStyle.current.copy(fontFamily = customFontFamily)
+        } else {
+            LocalTextStyle.current
+        }
+    ) {
+        when (style) {
+            ClockStyle.STANDARD_RING -> StandardRingClock(formatted, progress, todoName, statusLabel, modifier)
+            ClockStyle.DIGITAL_LED -> DigitalLedClock(formatted, todoName, statusLabel, modifier)
+            ClockStyle.FLIP_CLOCK -> FlipClockFace(mm, ss, todoName, statusLabel, modifier)
+            ClockStyle.DOODLE -> DoodleClockFace(formatted, progress, todoName, statusLabel, modifier)
+            ClockStyle.MINIMAL_DIAL -> MinimalDialClock(formatted, progress, todoName, statusLabel, modifier)
+            ClockStyle.MATRIX_RAIN -> MatrixRainClock(formatted, todoName, statusLabel, modifier)
+            ClockStyle.FIREWORK_PARTICLES -> FireworkParticlesClock(formatted, progress, todoName, statusLabel, modifier)
+            ClockStyle.JELLY_BUBBLES -> JellyBubblesClock(formatted, progress, todoName, statusLabel, modifier)
+            ClockStyle.FLOW_POSTER -> FlowPosterClock(formatted, todoName, statusLabel, modifier)
+            ClockStyle.MINIMAL_DOTS -> MinimalDotsClock(formatted, progress, todoName, statusLabel, modifier)
+            ClockStyle.ANALOG_CLOCK -> AnalogClockFace(mm, ss, formatted, todoName, statusLabel, modifier)
+        }
     }
 }
 

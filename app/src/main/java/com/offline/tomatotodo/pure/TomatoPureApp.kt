@@ -25,7 +25,7 @@ class AppContainer(app: Application) {
         app,
         AppDatabase::class.java,
         "tomato_pure.db"
-    ).build()
+    ).addMigrations(AppDatabase.MIGRATION_1_2).build()
     val clockProvider: ClockProvider = SystemClockProvider()
 
     val todoRepository = RoomTodoRepository(database.todoDao())

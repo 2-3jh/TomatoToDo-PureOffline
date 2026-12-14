@@ -8,6 +8,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,24 +61,30 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.offline.tomatotodo.pure.application.stats.AchievementBadge
 import com.offline.tomatotodo.pure.application.stats.DailyTrendPoint
 import com.offline.tomatotodo.pure.application.stats.FocusStatsCalculator
 import com.offline.tomatotodo.pure.application.stats.PieSlice
 import com.offline.tomatotodo.pure.application.stats.StatsPeriod
 import com.offline.tomatotodo.pure.domain.model.FutureEvent
 import com.offline.tomatotodo.pure.infrastructure.export.LocalCheckInPosterGenerator
+import com.offline.tomatotodo.pure.infrastructure.importexport.LocalResourceAndBackupManager
 import com.offline.tomatotodo.pure.presentation.theme.PresetSwatchColors
 import com.offline.tomatotodo.pure.presentation.todo.TodoViewModel
 import kotlin.math.max
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun StatsAndCheckInScreen(
     viewModel: TodoViewModel,
+    resourceManager: LocalResourceAndBackupManager? = null,
     onShowMessage: (String) -> Unit
 ) {
     val allRecords by viewModel.allFocusRecords.collectAsState()
     val futureEvents by viewModel.futureEvents.collectAsState()
     val todayEpochDay = remember { viewModel.currentEpochDay() }
+    val selectedCustomWp by (resourceManager?.selectedCustomWallpaperPath
+        ?: remember { kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }).collectAsState()
 
     var period by remember { mutableStateOf(StatsPeriod.TODAY) }
     var showAddEventDialog by remember { mutableStateOf(false) }
@@ -150,12 +160,42 @@ fun StatsAndCheckInScreen(
                             todayMinutes = todaySummary.totalMinutes,
                             streakDays = todaySummary.streakDays,
                             totalDays = todaySummary.totalFocusDays,
-                            quote = "心无旁骛，方得始终。"
+                            quote = "心无旁骛，方得始终。",
+                            customBgPath = selectedCustomWp
                         )
                     }) {
                         Icon(Icons.Default.PhotoCamera, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("生成海报")
+                    }
+                }
+            }
+        }
+
+        // GitHub-style 140-Day Heatmap & Achievement Badges
+        item {
+            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("坚持轨迹热力图（近 20 周）", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Spacer(Modifier.height(10.dp))
+                    GitHubHeatmapGrid(summary.heatmap140)
+                }
+            }
+        }
+
+        item {
+            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    val unlockedCount = summary.achievements.count { it.unlocked }
+                    Text("本地成就徽章（$unlockedCount/${summary.achievements.size}）", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Spacer(Modifier.height(10.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        summary.achievements.forEach { badge ->
+                            AchievementChip(badge)
+                        }
                     }
                 }
             }
@@ -527,4 +567,55 @@ private fun AddFutureEventDialog(
             TextButton(onClick = onDismiss) { Text("取消") }
         }
     )
+}
+
+
+@Composable
+private fun GitHubHeatmapGrid(cells: List<DailyTrendPoint>) {
+    val weeks = cells.chunked(7)
+    val maxMins = max(25, cells.maxOfOrNull { it.minutes } ?: 25)
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        items(weeks) { week ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                week.forEach { pt ->
+                    val ratio = (pt.minutes.toFloat() / maxMins).coerceIn(0f, 1f)
+                    val color = when {
+                        pt.minutes <= 0 -> Color(0xFFEBEDF0)
+                        ratio < 0.25f -> Color(0xFF9BE9A8)
+                        ratio < 0.55f -> Color(0xFF40C463)
+                        ratio < 0.8f -> Color(0xFF30A14E)
+                        else -> Color(0xFF216E39)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(13.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(color)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AchievementChip(badge: AchievementBadge) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (badge.unlocked) Color(0xFFFFF8E1) else Color(0xFFF3F4F6)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(
+                text = if (badge.unlocked) "🏆 ${badge.title}" else "🔒 ${badge.title}",
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 13.sp,
+                color = if (badge.unlocked) Color(0xFFE65100) else Color.Gray
+            )
+            Text(
+                text = badge.description,
+                fontSize = 11.sp,
+                color = if (badge.unlocked) Color(0xFF6D4C41) else Color.Gray.copy(alpha = 0.7f)
+            )
+        }
+    }
 }

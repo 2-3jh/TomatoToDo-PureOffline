@@ -21,6 +21,12 @@ data class DailyTrendPoint(
     val minutes: Int
 )
 
+data class AchievementBadge(
+    val title: String,
+    val description: String,
+    val unlocked: Boolean
+)
+
 data class FocusStatsSummary(
     val totalMinutes: Int,
     val completedCount: Int,
@@ -29,8 +35,10 @@ data class FocusStatsSummary(
     val totalFocusDays: Int,
     val pieSlices: List<PieSlice>,
     val dailyTrend30: List<DailyTrendPoint>,
+    val heatmap140: List<DailyTrendPoint>,
     val weekdayMinutes: List<Int>,
-    val hourlyMinutes: List<Int>
+    val hourlyMinutes: List<Int>,
+    val achievements: List<AchievementBadge>
 )
 
 /**
@@ -93,6 +101,22 @@ object FocusStatsCalculator {
             val day = todayEpochDay - offset
             DailyTrendPoint(day, dayMinutesMap[day] ?: 0)
         }
+        val heatmap140 = (139 downTo 0).map { offset ->
+            val day = todayEpochDay - offset
+            DailyTrendPoint(day, dayMinutesMap[day] ?: 0)
+        }
+
+        val allCompletedCount = completedAll.size
+        val allTotalMinutes = completedAll.sumOf { it.durationMinutes }
+        val hasEarlyMorning = completedAll.any { hourOfMillis(it.startedAtMillis) in 5..8 }
+        val achievements = listOf(
+            AchievementBadge("初试锋芒", "完成第 1 次离线专注", allCompletedCount >= 1),
+            AchievementBadge("渐入佳境", "累计完成 10 次专注", allCompletedCount >= 10),
+            AchievementBadge("百炼成钢", "累计专注满 300 分钟", allTotalMinutes >= 300),
+            AchievementBadge("千分钟大师", "累计专注满 1000 分钟", allTotalMinutes >= 1000),
+            AchievementBadge("七日习惯", "连续专注 7 天", streakDays >= 7),
+            AchievementBadge("清晨打卡人", "在早间 5:00-9:00 完成专注", hasEarlyMorning)
+        )
 
         // EpochDay 0 = 1970-01-01 (Thursday, index 3 if Mon=0..Sun=6)
         val weekdayMinutes = IntArray(7)
@@ -115,8 +139,10 @@ object FocusStatsCalculator {
             totalFocusDays = activeDays.size,
             pieSlices = topSlices,
             dailyTrend30 = dailyTrend30,
+            heatmap140 = heatmap140,
             weekdayMinutes = weekdayMinutes.toList(),
-            hourlyMinutes = hourlyMinutes.toList()
+            hourlyMinutes = hourlyMinutes.toList(),
+            achievements = achievements
         )
     }
 

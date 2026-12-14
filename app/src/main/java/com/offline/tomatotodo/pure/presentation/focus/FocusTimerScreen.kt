@@ -3,18 +3,25 @@ package com.offline.tomatotodo.pure.presentation.focus
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
+import android.graphics.Typeface
 import android.view.WindowManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,12 +83,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -89,11 +100,14 @@ import androidx.compose.ui.unit.sp
 import com.offline.tomatotodo.pure.R
 import com.offline.tomatotodo.pure.domain.model.AmbientWallpaper
 import com.offline.tomatotodo.pure.domain.model.AudioCategory
+import com.offline.tomatotodo.pure.domain.model.AudioTrack
 import com.offline.tomatotodo.pure.domain.model.ClockStyle
 import com.offline.tomatotodo.pure.domain.model.FocusSessionState
 import com.offline.tomatotodo.pure.infrastructure.audio.BuiltInAudioCatalog
+import com.offline.tomatotodo.pure.infrastructure.importexport.LocalResourceAndBackupManager
 import com.offline.tomatotodo.pure.infrastructure.timer.AudioScenePreset
 import com.offline.tomatotodo.pure.infrastructure.timer.FocusTimerController
+import java.io.File
 
 private val OFFLINE_MOTTOS = listOf(
     "当你相信自己时，没有什么是不可能的。",
@@ -107,6 +121,7 @@ private val OFFLINE_MOTTOS = listOf(
 @Composable
 fun FocusTimerScreen(
     controller: FocusTimerController,
+    resourceManager: LocalResourceAndBackupManager? = null,
     onMinimize: () -> Unit
 ) {
     val snapshot by controller.snapshot.collectAsState()
@@ -117,8 +132,27 @@ fun FocusTimerScreen(
     val audioPresets by controller.audioPresets.collectAsState()
     val isMuted by controller.audioMixer.isMuted.collectAsState()
 
+    val importedWallpapers by (resourceManager?.importedWallpapers
+        ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
+    val selectedCustomWp by (resourceManager?.selectedCustomWallpaperPath
+        ?: remember { kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }).collectAsState()
+    val importedFonts by (resourceManager?.importedFonts
+        ?: remember { kotlinx.coroutines.flow.MutableStateFlow(emptyList()) }).collectAsState()
+    val selectedCustomFontPath by (resourceManager?.selectedCustomFontPath
+        ?: remember { kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }).collectAsState()
+
+    val customFontFamily = remember(selectedCustomFontPath) {
+        selectedCustomFontPath?.let { path ->
+            runCatching { FontFamily(Typeface.createFromFile(File(path))) }.getOrNull()
+        }
+    }
+    val customTracks = remember(importedWallpapers, resourceManager) {
+        resourceManager?.customAudioTracks() ?: emptyList()
+    }
+
     var keepScreenOn by remember { mutableStateOf(true) }
     var isLandscape by remember { mutableStateOf(false) }
+    var standByMode by remember { mutableStateOf(false) }
     var showAudioSheet by remember { mutableStateOf(false) }
     var showStyleSheet by remember { mutableStateOf(false) }
     var showWallpaperSheet by remember { mutableStateOf(false) }
@@ -130,8 +164,19 @@ fun FocusTimerScreen(
     var mottoIndex by remember { mutableStateOf((0 until OFFLINE_MOTTOS.size).random()) }
 
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val configuration = LocalConfiguration.current
     val currentlyLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    val moodOverlayColor by animateColorAsState(
+        targetValue = if (snapshot.state == FocusSessionState.RESTING) {
+            Color(0xFF004D40).copy(alpha = 0.45f)
+        } else {
+            Color.Black.copy(alpha = 0.36f)
+        },
+        animationSpec = tween(700),
+        label = "mood_tint"
+    )
 
     DisposableEffect(keepScreenOn) {
         val window = (context as? Activity)?.window
@@ -164,12 +209,39 @@ fun FocusTimerScreen(
         FocusSessionState.IDLE -> "准备就绪"
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        AmbientWallpaperBackground(wallpaper = wallpaper)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        standByMode = !standByMode
+                    }
+                )
+            }
+    ) {
+        if (selectedCustomWp != null) {
+            val customBmp = remember(selectedCustomWp) {
+                runCatching { BitmapFactory.decodeFile(selectedCustomWp) }.getOrNull()
+            }
+            if (customBmp != null) {
+                Image(
+                    bitmap = customBmp.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                AmbientWallpaperBackground(wallpaper = wallpaper)
+            }
+        } else {
+            AmbientWallpaperBackground(wallpaper = wallpaper)
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.36f))
+                .background(moodOverlayColor)
         )
 
         if (currentlyLandscape) {
@@ -199,7 +271,8 @@ fun FocusTimerScreen(
                             displayMillis = snapshot.displayMillis,
                             progress = snapshot.progress,
                             todoName = snapshot.todoName.ifBlank { "专注任务" },
-                            statusLabel = statusLabel
+                            statusLabel = statusLabel,
+                            customFontFamily = customFontFamily
                         )
                     }
                 }
@@ -211,14 +284,19 @@ fun FocusTimerScreen(
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    TopToolbarRow(
-                        keepScreenOn = keepScreenOn,
-                        onMinimize = onMinimize,
-                        onToggleOrientation = { isLandscape = !isLandscape },
-                        onOpenStyle = { showStyleSheet = true },
-                        onOpenWallpaper = { showWallpaperSheet = true },
-                        onToggleKeepScreenOn = { keepScreenOn = !keepScreenOn }
-                    )
+                    AnimatedVisibility(visible = !standByMode, enter = fadeIn(), exit = fadeOut()) {
+                        TopToolbarRow(
+                            keepScreenOn = keepScreenOn,
+                            onMinimize = onMinimize,
+                            onToggleOrientation = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                isLandscape = !isLandscape
+                            },
+                            onOpenStyle = { showStyleSheet = true },
+                            onOpenWallpaper = { showWallpaperSheet = true },
+                            onToggleKeepScreenOn = { keepScreenOn = !keepScreenOn }
+                        )
+                    }
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
@@ -259,25 +337,30 @@ fun FocusTimerScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    TopToolbarRow(
-                        keepScreenOn = keepScreenOn,
-                        onMinimize = onMinimize,
-                        onToggleOrientation = { isLandscape = !isLandscape },
-                        onOpenStyle = { showStyleSheet = true },
-                        onOpenWallpaper = { showWallpaperSheet = true },
-                        onToggleKeepScreenOn = { keepScreenOn = !keepScreenOn }
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = "“ ${OFFLINE_MOTTOS[mottoIndex]} ”",
-                        color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 14.sp,
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .clickable { mottoIndex = (mottoIndex + 1) % OFFLINE_MOTTOS.size }
-                            .padding(horizontal = 12.dp, vertical = 4.dp)
-                    )
+                AnimatedVisibility(visible = !standByMode, enter = fadeIn(), exit = fadeOut()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        TopToolbarRow(
+                            keepScreenOn = keepScreenOn,
+                            onMinimize = onMinimize,
+                            onToggleOrientation = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                isLandscape = !isLandscape
+                            },
+                            onOpenStyle = { showStyleSheet = true },
+                            onOpenWallpaper = { showWallpaperSheet = true },
+                            onToggleKeepScreenOn = { keepScreenOn = !keepScreenOn }
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "“ ${OFFLINE_MOTTOS[mottoIndex]} ”",
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 14.sp,
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .clickable { mottoIndex = (mottoIndex + 1) % OFFLINE_MOTTOS.size }
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
+                    }
                 }
 
                 Column(
@@ -296,7 +379,8 @@ fun FocusTimerScreen(
                             displayMillis = snapshot.displayMillis,
                             progress = snapshot.progress,
                             todoName = snapshot.todoName.ifBlank { "专注任务" },
-                            statusLabel = statusLabel
+                            statusLabel = statusLabel,
+                            customFontFamily = customFontFamily
                         )
                     }
                     if (snapshot.remainingQueueCount > 0) {
@@ -309,15 +393,26 @@ fun FocusTimerScreen(
                     }
                 }
 
-                BottomControlsRow(
-                    state = snapshot.state,
-                    activeTracksCount = activeChannels.size,
-                    onOpenAudio = { showAudioSheet = true },
-                    onPause = { controller.pause() },
-                    onResume = { controller.resume() },
-                    onRestart = { controller.restart() },
-                    onStop = { showStopDialog = true }
-                )
+                AnimatedVisibility(visible = !standByMode, enter = fadeIn(), exit = fadeOut()) {
+                    BottomControlsRow(
+                        state = snapshot.state,
+                        activeTracksCount = activeChannels.size,
+                        onOpenAudio = { showAudioSheet = true },
+                        onPause = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            controller.pause()
+                        },
+                        onResume = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            controller.resume()
+                        },
+                        onRestart = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            controller.restart()
+                        },
+                        onStop = { showStopDialog = true }
+                    )
+                }
             }
         }
     }
@@ -327,6 +422,7 @@ fun FocusTimerScreen(
             AudioMixerSheetContent(
                 activeChannels = activeChannels,
                 presets = audioPresets,
+                customTracks = customTracks,
                 isMuted = isMuted,
                 onToggleTrack = { controller.audioMixer.toggleTrack(it) },
                 onVolumeChange = { id, v -> controller.audioMixer.setVolume(id, v) },
@@ -409,6 +505,27 @@ fun FocusTimerScreen(
                         }
                     }
                 }
+                if (importedFonts.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("已导入字体", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Spacer(Modifier.height(6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            FilterChip(
+                                selected = selectedCustomFontPath == null,
+                                onClick = { resourceManager?.setSelectedCustomFontPath(null) },
+                                label = { Text("默认字体") }
+                            )
+                        }
+                        items(importedFonts) { fontRes ->
+                            FilterChip(
+                                selected = selectedCustomFontPath == fontRes.path,
+                                onClick = { resourceManager?.setSelectedCustomFontPath(fontRes.path) },
+                                label = { Text(fontRes.name) }
+                            )
+                        }
+                    }
+                }
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -421,11 +538,12 @@ fun FocusTimerScreen(
                 Spacer(Modifier.height(12.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(AmbientWallpaper.entries) { wp ->
-                        val selected = wp == wallpaper
+                        val selected = selectedCustomWp == null && wp == wallpaper
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = if (selected) Color(0xFF4285F4) else Color(0xFFF1F3F4),
                             modifier = Modifier.clickable {
+                                resourceManager?.setSelectedCustomWallpaperPath(null)
                                 controller.selectWallpaper(wp)
                                 showWallpaperSheet = false
                             }
@@ -436,6 +554,31 @@ fun FocusTimerScreen(
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                             )
+                        }
+                    }
+                }
+                if (importedWallpapers.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    Text("已导入的本地壁纸", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Spacer(Modifier.height(8.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(importedWallpapers) { wpRes ->
+                            val selected = selectedCustomWp == wpRes.path
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) Color(0xFF26A69A) else Color(0xFFF1F3F4),
+                                modifier = Modifier.clickable {
+                                    resourceManager?.setSelectedCustomWallpaperPath(wpRes.path)
+                                    showWallpaperSheet = false
+                                }
+                            ) {
+                                Text(
+                                    text = "🖼 ${wpRes.name}",
+                                    color = if (selected) Color.White else Color.Black,
+                                    fontSize = 13.sp,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -639,8 +782,9 @@ private fun ControlCircleButton(
 private fun AudioMixerSheetContent(
     activeChannels: List<com.offline.tomatotodo.pure.domain.model.MixerChannel>,
     presets: List<AudioScenePreset>,
+    customTracks: List<AudioTrack>,
     isMuted: Boolean,
-    onToggleTrack: (com.offline.tomatotodo.pure.domain.model.AudioTrack) -> Unit,
+    onToggleTrack: (AudioTrack) -> Unit,
     onVolumeChange: (String, Float) -> Unit,
     onApplyPreset: (AudioScenePreset) -> Unit,
     onRequestSavePreset: () -> Unit,
@@ -648,8 +792,10 @@ private fun AudioMixerSheetContent(
     onStopAll: () -> Unit
 ) {
     var selectedCategory by remember { mutableStateOf(AudioCategory.NATURE) }
-    val filteredTracks = remember(selectedCategory) {
-        BuiltInAudioCatalog.tracks.filter { it.category == selectedCategory }
+    var showImportedTab by remember { mutableStateOf(false) }
+    val filteredTracks = remember(selectedCategory, showImportedTab, customTracks) {
+        if (showImportedTab) customTracks
+        else BuiltInAudioCatalog.tracks.filter { it.category == selectedCategory }
     }
 
     Column(
@@ -714,9 +860,19 @@ private fun AudioMixerSheetContent(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             AudioCategory.entries.forEach { cat ->
                 FilterChip(
-                    selected = selectedCategory == cat,
-                    onClick = { selectedCategory = cat },
+                    selected = !showImportedTab && selectedCategory == cat,
+                    onClick = {
+                        showImportedTab = false
+                        selectedCategory = cat
+                    },
                     label = { Text(cat.title) }
+                )
+            }
+            if (customTracks.isNotEmpty()) {
+                FilterChip(
+                    selected = showImportedTab,
+                    onClick = { showImportedTab = true },
+                    label = { Text("我的导入(${customTracks.size})") }
                 )
             }
         }
