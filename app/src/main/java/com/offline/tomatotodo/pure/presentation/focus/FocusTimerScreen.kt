@@ -93,6 +93,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -1119,14 +1120,73 @@ private fun AmbientWallpaperBackground(wallpaper: AmbientWallpaper, isLandscape:
         AmbientWallpaper.AI_MOON_LAKE -> StaticWallpaperImage(
             if (isLandscape) R.drawable.bg_moon_lake else R.drawable.bg_moon_lake_port
         )
+        AmbientWallpaper.AI_SEA_SALT_DAWN -> if (isLandscape) {
+            SeaSaltDawnVectorBackground()
+        } else {
+            StaticWallpaperImage(R.drawable.bg_sea_salt_dawn_port)
+        }
         AmbientWallpaper.MAC_PASTEL_DAWN -> if (isLandscape) {
             StaticWallpaperImage(R.drawable.bg_pastel_clouds)
         } else {
             PastelDawnVectorBackground()
         }
+        AmbientWallpaper.MAC_WAVE_FLOW -> MorandiWaveVectorBackground()
         AmbientWallpaper.FLOW_AURORA -> AnimatedAuroraBackground()
         AmbientWallpaper.COSMOS_STARFIELD -> AnimatedCosmosBackground()
         AmbientWallpaper.GINKGO_SKY -> AnimatedGinkgoBackground()
+    }
+}
+
+@Composable
+private fun SeaSaltDawnVectorBackground() {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                listOf(Color(0xFFF6E7E3), Color(0xFFE6EEF0), Color(0xFFB8DCD8), Color(0xFF81B6B5))
+            )
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFFFFF4E6).copy(alpha = 0.55f), Color.Transparent)
+            ),
+            radius = size.maxDimension * 0.5f,
+            center = Offset(size.width * 0.5f, size.height * 0.38f)
+        )
+    }
+}
+
+@Composable
+private fun MorandiWaveVectorBackground() {
+    val infinite = rememberInfiniteTransition(label = "morandi_wave")
+    val shift by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(11000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "wave_shift"
+    )
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        drawRect(
+            brush = Brush.verticalGradient(listOf(Color(0xFF1F243D), Color(0xFF393E6F)))
+        )
+        val layers = listOf(
+            0.35f to Color(0xFF565C92),
+            0.52f to Color(0xFF7D6B9E),
+            0.68f to Color(0xFFB388A8),
+            0.84f to Color(0xFFD9A7B0)
+        )
+        layers.forEachIndexed { idx, (baseY, col) ->
+            val y = h * baseY + (shift - 0.5f) * 28f * (idx + 1) * 0.4f
+            val path = Path().apply {
+                moveTo(0f, y)
+                cubicTo(w * 0.3f, y - 90f, w * 0.7f, y + 90f, w, y - 20f)
+                lineTo(w, h)
+                lineTo(0f, h)
+                close()
+            }
+            drawPath(path = path, color = col.copy(alpha = 0.88f))
+        }
     }
 }
 

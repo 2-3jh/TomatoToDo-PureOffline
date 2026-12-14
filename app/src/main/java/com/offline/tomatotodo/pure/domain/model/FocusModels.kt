@@ -41,7 +41,9 @@ enum class ClockFontPreset(val displayName: String) {
 enum class AmbientWallpaper(val displayName: String, val isDynamic: Boolean) {
     AI_TWILIGHT_OCEAN("暮色灯塔", false),
     AI_MOON_LAKE("月影静湖", false),
+    AI_SEA_SALT_DAWN("海盐晨曦", false),
     MAC_PASTEL_DAWN("云海粉黛", true),
+    MAC_WAVE_FLOW("莫兰迪波纹", true),
     FLOW_AURORA("极光流光", true),
     COSMOS_STARFIELD("深空星云", true),
     GINKGO_SKY("暖阳暮霭", true)

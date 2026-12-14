@@ -196,9 +196,20 @@ fun TomatoPureMainScreen(
                             )
                         )
                 )
+            } else if (spec == "res:morandi_wave") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF1F243D), Color(0xFF565C92), Color(0xFF7D6B9E), Color(0xFFD9A7B0))
+                            )
+                        )
+                )
             } else {
                 val resId = when (spec) {
                     "res:moon_lake_port" -> R.drawable.bg_moon_lake_port
+                    "res:sea_salt_port" -> R.drawable.bg_sea_salt_dawn_port
                     "res:twilight_port" -> R.drawable.bg_twilight_ocean_port
                     else -> R.drawable.bg_twilight_ocean_port
                 }
