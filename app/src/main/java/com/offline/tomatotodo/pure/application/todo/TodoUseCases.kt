@@ -103,3 +103,38 @@ class RolloverMidnightUseCase(
         return true
     }
 }
+
+class UpdateTodoUseCase(
+    private val todoRepository: TodoRepository,
+    private val clockProvider: ClockProvider
+) {
+    suspend operator fun invoke(
+        existing: TodoItem,
+        rawName: String,
+        timingMode: TimingMode,
+        kind: TodoKind,
+        collectionId: CollectionId? = null,
+        hideNextDayAfterComplete: Boolean = false
+    ): Result<Unit> {
+        val validName = TodoName.create(rawName).getOrElse { return Result.failure(it) }
+        if (todoRepository.existsByName(validName.value, excludeId = existing.id)) {
+            return Result.failure(IllegalArgumentException("已存在同名待办「${validName.value}」"))
+        }
+        val today = clockProvider.currentEpochDay()
+        val normalizedKind = if (kind is TodoKind.Habit && kind.nextResetEpochDay == 0L) {
+            kind.copy(nextResetEpochDay = CreateTodoUseCase.computeNextResetEpochDay(today, kind.cycle))
+        } else {
+            kind
+        }
+        todoRepository.update(
+            existing.copy(
+                name = validName,
+                timingMode = timingMode,
+                kind = normalizedKind,
+                collectionId = collectionId,
+                hideNextDayAfterComplete = hideNextDayAfterComplete
+            )
+        )
+        return Result.success(Unit)
+    }
+}

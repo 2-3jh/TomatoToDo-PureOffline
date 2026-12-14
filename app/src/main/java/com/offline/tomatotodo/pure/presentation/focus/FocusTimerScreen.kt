@@ -1,6 +1,8 @@
 package com.offline.tomatotodo.pure.presentation.focus
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.view.WindowManager
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -13,12 +15,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,11 +37,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Style
@@ -70,7 +76,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -83,6 +92,7 @@ import com.offline.tomatotodo.pure.domain.model.AudioCategory
 import com.offline.tomatotodo.pure.domain.model.ClockStyle
 import com.offline.tomatotodo.pure.domain.model.FocusSessionState
 import com.offline.tomatotodo.pure.infrastructure.audio.BuiltInAudioCatalog
+import com.offline.tomatotodo.pure.infrastructure.timer.AudioScenePreset
 import com.offline.tomatotodo.pure.infrastructure.timer.FocusTimerController
 
 private val OFFLINE_MOTTOS = listOf(
@@ -101,19 +111,28 @@ fun FocusTimerScreen(
 ) {
     val snapshot by controller.snapshot.collectAsState()
     val clockStyle by controller.clockStyle.collectAsState()
+    val clockScale by controller.clockScale.collectAsState()
     val wallpaper by controller.wallpaper.collectAsState()
     val activeChannels by controller.audioMixer.activeChannels.collectAsState()
+    val audioPresets by controller.audioPresets.collectAsState()
     val isMuted by controller.audioMixer.isMuted.collectAsState()
 
     var keepScreenOn by remember { mutableStateOf(true) }
+    var isLandscape by remember { mutableStateOf(false) }
     var showAudioSheet by remember { mutableStateOf(false) }
     var showStyleSheet by remember { mutableStateOf(false) }
     var showWallpaperSheet by remember { mutableStateOf(false) }
     var showStopDialog by remember { mutableStateOf(false) }
+    var showSavePresetDialog by remember { mutableStateOf(false) }
+    var presetNameInput by remember { mutableStateOf("") }
     var abandonReason by remember { mutableStateOf("") }
+    var focusNote by remember { mutableStateOf("") }
     var mottoIndex by remember { mutableStateOf((0 until OFFLINE_MOTTOS.size).random()) }
 
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val currentlyLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     DisposableEffect(keepScreenOn) {
         val window = (context as? Activity)?.window
         if (keepScreenOn) {
@@ -126,6 +145,25 @@ fun FocusTimerScreen(
         }
     }
 
+    DisposableEffect(isLandscape) {
+        val activity = context as? Activity
+        activity?.requestedOrientation = if (isLandscape) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        onDispose {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    val statusLabel = when (snapshot.state) {
+        FocusSessionState.RUNNING -> "专注进行中"
+        FocusSessionState.PAUSED -> "已暂停"
+        FocusSessionState.RESTING -> "休息放松中"
+        FocusSessionState.IDLE -> "准备就绪"
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         AmbientWallpaperBackground(wallpaper = wallpaper)
         Box(
@@ -134,136 +172,151 @@ fun FocusTimerScreen(
                 .background(Color.Black.copy(alpha = 0.36f))
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Top Toolbar + Motto
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(onClick = onMinimize) {
-                        Icon(Icons.Default.Close, contentDescription = "返回列表", tint = Color.White)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = { showStyleSheet = true }) {
-                            Icon(Icons.Default.Style, contentDescription = "时钟样式", tint = Color.White)
-                        }
-                        IconButton(onClick = { showWallpaperSheet = true }) {
-                            Icon(Icons.Default.Wallpaper, contentDescription = "氛围壁纸", tint = Color.White)
-                        }
-                        IconButton(onClick = { keepScreenOn = !keepScreenOn }) {
-                            Icon(
-                                Icons.Default.WbSunny,
-                                contentDescription = "屏幕常亮",
-                                tint = if (keepScreenOn) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.5f)
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "“ ${OFFLINE_MOTTOS[mottoIndex]} ”",
-                    color = Color.White.copy(alpha = 0.85f),
-                    fontSize = 14.sp,
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .clickable { mottoIndex = (mottoIndex + 1) % OFFLINE_MOTTOS.size }
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                )
-            }
-
-            // Center Clock Face
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                val statusLabel = when (snapshot.state) {
-                    FocusSessionState.RUNNING -> "专注进行中"
-                    FocusSessionState.PAUSED -> "已暂停"
-                    FocusSessionState.RESTING -> "休息放松中"
-                    FocusSessionState.IDLE -> "准备就绪"
-                }
-                FocusClockFace(
-                    style = clockStyle,
-                    displayMillis = snapshot.displayMillis,
-                    progress = snapshot.progress,
-                    todoName = snapshot.todoName.ifBlank { "专注任务" },
-                    statusLabel = statusLabel
-                )
-                if (snapshot.remainingQueueCount > 0) {
-                    Spacer(Modifier.height(12.dp))
-                    Surface(
-                        color = Color.White.copy(alpha = 0.18f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            text = "待办集队列 · 剩余 ${snapshot.remainingQueueCount} 项",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-                if (snapshot.state == FocusSessionState.RESTING) {
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = { controller.skipRest() }) {
-                        Icon(Icons.Default.SkipNext, null, tint = Color.White)
-                        Spacer(Modifier.width(6.dp))
-                        Text("跳过休息", color = Color.White)
-                    }
-                }
-            }
-
-            // Bottom Controls
+        if (currentlyLandscape) {
+            // Landscape two-pane focus layout
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 12.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                    .fillMaxSize()
+                    .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ControlCircleButton(
-                    icon = {
-                        Icon(
-                            Icons.Default.MusicNote,
-                            contentDescription = "白噪音",
-                            tint = if (activeChannels.isNotEmpty()) Color(0xFF80CBC4) else Color.White
+                Box(
+                    modifier = Modifier
+                        .weight(1.1f)
+                        .fillMaxHeight()
+                        .pointerInput(clockScale) {
+                            detectTransformGestures { _, _, zoom, _ ->
+                                if (zoom != 1f) {
+                                    controller.selectClockScale((clockScale * zoom).coerceIn(0.6f, 1.6f))
+                                }
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(modifier = Modifier.graphicsLayer(scaleX = clockScale, scaleY = clockScale)) {
+                        FocusClockFace(
+                            style = clockStyle,
+                            displayMillis = snapshot.displayMillis,
+                            progress = snapshot.progress,
+                            todoName = snapshot.todoName.ifBlank { "专注任务" },
+                            statusLabel = statusLabel
                         )
-                    },
-                    label = if (activeChannels.isEmpty()) "白噪音" else "混音(${activeChannels.size})",
-                    onClick = { showAudioSheet = true }
-                )
+                    }
+                }
 
-                if (snapshot.state == FocusSessionState.PAUSED) {
-                    ControlCircleButton(
-                        icon = { Icon(Icons.Default.PlayArrow, contentDescription = "继续", tint = Color.White) },
-                        label = "继续",
-                        large = true,
-                        onClick = { controller.resume() }
+                Column(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    TopToolbarRow(
+                        keepScreenOn = keepScreenOn,
+                        onMinimize = onMinimize,
+                        onToggleOrientation = { isLandscape = !isLandscape },
+                        onOpenStyle = { showStyleSheet = true },
+                        onOpenWallpaper = { showWallpaperSheet = true },
+                        onToggleKeepScreenOn = { keepScreenOn = !keepScreenOn }
                     )
-                } else {
-                    ControlCircleButton(
-                        icon = { Icon(Icons.Default.Pause, contentDescription = "暂停", tint = Color.White) },
-                        label = "暂停",
-                        large = true,
-                        onClick = { controller.pause() }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = "“ ${OFFLINE_MOTTOS[mottoIndex]} ”",
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 13.sp,
+                            modifier = Modifier
+                                .clickable { mottoIndex = (mottoIndex + 1) % OFFLINE_MOTTOS.size }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                        if (snapshot.remainingQueueCount > 0) {
+                            Spacer(Modifier.height(6.dp))
+                            QueueBadge(snapshot.remainingQueueCount)
+                        }
+                        if (snapshot.state == FocusSessionState.RESTING) {
+                            Spacer(Modifier.height(8.dp))
+                            SkipRestButton { controller.skipRest() }
+                        }
+                    }
+
+                    BottomControlsRow(
+                        state = snapshot.state,
+                        activeTracksCount = activeChannels.size,
+                        onOpenAudio = { showAudioSheet = true },
+                        onPause = { controller.pause() },
+                        onResume = { controller.resume() },
+                        onRestart = { controller.restart() },
+                        onStop = { showStopDialog = true }
+                    )
+                }
+            }
+        } else {
+            // Portrait vertical focus layout
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 20.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TopToolbarRow(
+                        keepScreenOn = keepScreenOn,
+                        onMinimize = onMinimize,
+                        onToggleOrientation = { isLandscape = !isLandscape },
+                        onOpenStyle = { showStyleSheet = true },
+                        onOpenWallpaper = { showWallpaperSheet = true },
+                        onToggleKeepScreenOn = { keepScreenOn = !keepScreenOn }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "“ ${OFFLINE_MOTTOS[mottoIndex]} ”",
+                        color = Color.White.copy(alpha = 0.85f),
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .clickable { mottoIndex = (mottoIndex + 1) % OFFLINE_MOTTOS.size }
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                 }
 
-                ControlCircleButton(
-                    icon = { Icon(Icons.Default.Refresh, contentDescription = "重来", tint = Color.White) },
-                    label = "重来",
-                    onClick = { controller.restart() }
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.pointerInput(clockScale) {
+                        detectTransformGestures { _, _, zoom, _ ->
+                            if (zoom != 1f) {
+                                controller.selectClockScale((clockScale * zoom).coerceIn(0.6f, 1.6f))
+                            }
+                        }
+                    }
+                ) {
+                    Box(modifier = Modifier.graphicsLayer(scaleX = clockScale, scaleY = clockScale)) {
+                        FocusClockFace(
+                            style = clockStyle,
+                            displayMillis = snapshot.displayMillis,
+                            progress = snapshot.progress,
+                            todoName = snapshot.todoName.ifBlank { "专注任务" },
+                            statusLabel = statusLabel
+                        )
+                    }
+                    if (snapshot.remainingQueueCount > 0) {
+                        Spacer(Modifier.height(12.dp))
+                        QueueBadge(snapshot.remainingQueueCount)
+                    }
+                    if (snapshot.state == FocusSessionState.RESTING) {
+                        Spacer(Modifier.height(12.dp))
+                        SkipRestButton { controller.skipRest() }
+                    }
+                }
 
-                ControlCircleButton(
-                    icon = { Icon(Icons.Default.Stop, contentDescription = "结束", tint = Color(0xFFFF8A80)) },
-                    label = "结束",
-                    onClick = { showStopDialog = true }
+                BottomControlsRow(
+                    state = snapshot.state,
+                    activeTracksCount = activeChannels.size,
+                    onOpenAudio = { showAudioSheet = true },
+                    onPause = { controller.pause() },
+                    onResume = { controller.resume() },
+                    onRestart = { controller.restart() },
+                    onStop = { showStopDialog = true }
                 )
             }
         }
@@ -273,25 +326,67 @@ fun FocusTimerScreen(
         ModalBottomSheet(onDismissRequest = { showAudioSheet = false }) {
             AudioMixerSheetContent(
                 activeChannels = activeChannels,
+                presets = audioPresets,
                 isMuted = isMuted,
                 onToggleTrack = { controller.audioMixer.toggleTrack(it) },
                 onVolumeChange = { id, v -> controller.audioMixer.setVolume(id, v) },
+                onApplyPreset = { controller.applyAudioPreset(it) },
+                onRequestSavePreset = { showSavePresetDialog = true },
                 onToggleMute = { controller.audioMixer.toggleMute() },
                 onStopAll = { controller.audioMixer.stopAll() }
             )
         }
     }
 
+    if (showSavePresetDialog) {
+        AlertDialog(
+            onDismissRequest = { showSavePresetDialog = false },
+            title = { Text("保存白噪音场景预设") },
+            text = {
+                OutlinedTextField(
+                    value = presetNameInput,
+                    onValueChange = { presetNameInput = it },
+                    label = { Text("预设名称（如：深夜书房）") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    controller.saveCurrentAudioPreset(presetNameInput)
+                    presetNameInput = ""
+                    showSavePresetDialog = false
+                }) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSavePresetDialog = false }) { Text("取消") }
+            }
+        )
+    }
+
     if (showStyleSheet) {
         ModalBottomSheet(onDismissRequest = { showStyleSheet = false }) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("选择时钟样式（11 款）", fontWeight = FontWeight.Bold, fontSize = 17.sp)
-                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("时钟大小：${String.format("%.1fx", clockScale)}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    TextButton(onClick = { controller.selectClockScale(1.0f) }) { Text("重置 1.0x") }
+                }
+                Slider(
+                    value = clockScale,
+                    onValueChange = { controller.selectClockScale(it) },
+                    valueRange = 0.6f..1.6f
+                )
+                Spacer(Modifier.height(8.dp))
+                Text("选择时钟样式（11 款，也支持双指捏合缩放）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Spacer(Modifier.height(10.dp))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.height(260.dp)
+                    modifier = Modifier.height(240.dp)
                 ) {
                     items(ClockStyle.entries) { style ->
                         val selected = style == clockStyle
@@ -354,13 +449,20 @@ fun FocusTimerScreen(
             onDismissRequest = { showStopDialog = false },
             title = { Text("结束本次专注？") },
             text = {
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("若提前结束倒计时，将记为放弃；正向计时可直接完成。")
-                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = focusNote,
+                        onValueChange = { focusNote = it },
+                        label = { Text("专注心得 / 学习手账（可选）") },
+                        singleLine = false,
+                        maxLines = 2,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                     OutlinedTextField(
                         value = abandonReason,
                         onValueChange = { abandonReason = it },
-                        label = { Text("备注/放弃原因（可选）") },
+                        label = { Text("放弃原因（若提前结束，可选）") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -369,9 +471,11 @@ fun FocusTimerScreen(
             confirmButton = {
                 TextButton(onClick = {
                     val reason = abandonReason.trim()
+                    val note = focusNote.trim()
                     abandonReason = ""
+                    focusNote = ""
                     showStopDialog = false
-                    controller.stop(reason)
+                    controller.stop(reason, note)
                     onMinimize()
                 }) {
                     Text("确定结束")
@@ -382,6 +486,127 @@ fun FocusTimerScreen(
                     Text("继续专注")
                 }
             }
+        )
+    }
+}
+
+@Composable
+private fun TopToolbarRow(
+    keepScreenOn: Boolean,
+    onMinimize: () -> Unit,
+    onToggleOrientation: () -> Unit,
+    onOpenStyle: () -> Unit,
+    onOpenWallpaper: () -> Unit,
+    onToggleKeepScreenOn: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onMinimize) {
+            Icon(Icons.Default.Close, contentDescription = "返回列表", tint = Color.White)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            IconButton(onClick = onToggleOrientation) {
+                Icon(Icons.Default.ScreenRotation, contentDescription = "横竖屏切换", tint = Color.White)
+            }
+            IconButton(onClick = onOpenStyle) {
+                Icon(Icons.Default.Style, contentDescription = "时钟样式与大小", tint = Color.White)
+            }
+            IconButton(onClick = onOpenWallpaper) {
+                Icon(Icons.Default.Wallpaper, contentDescription = "氛围壁纸", tint = Color.White)
+            }
+            IconButton(onClick = onToggleKeepScreenOn) {
+                Icon(
+                    Icons.Default.WbSunny,
+                    contentDescription = "屏幕常亮",
+                    tint = if (keepScreenOn) Color(0xFFFFD54F) else Color.White.copy(alpha = 0.5f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun QueueBadge(remainingCount: Int) {
+    Surface(
+        color = Color.White.copy(alpha = 0.18f),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Text(
+            text = "待办集队列 · 剩余 $remainingCount 项",
+            color = Color.White,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+        )
+    }
+}
+
+@Composable
+private fun SkipRestButton(onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick) {
+        Icon(Icons.Default.SkipNext, null, tint = Color.White)
+        Spacer(Modifier.width(6.dp))
+        Text("跳过休息", color = Color.White)
+    }
+}
+
+@Composable
+private fun BottomControlsRow(
+    state: FocusSessionState,
+    activeTracksCount: Int,
+    onOpenAudio: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onRestart: () -> Unit,
+    onStop: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        ControlCircleButton(
+            icon = {
+                Icon(
+                    Icons.Default.MusicNote,
+                    contentDescription = "白噪音",
+                    tint = if (activeTracksCount > 0) Color(0xFF80CBC4) else Color.White
+                )
+            },
+            label = if (activeTracksCount == 0) "白噪音" else "混音($activeTracksCount)",
+            onClick = onOpenAudio
+        )
+
+        if (state == FocusSessionState.PAUSED) {
+            ControlCircleButton(
+                icon = { Icon(Icons.Default.PlayArrow, contentDescription = "继续", tint = Color.White) },
+                label = "继续",
+                large = true,
+                onClick = onResume
+            )
+        } else {
+            ControlCircleButton(
+                icon = { Icon(Icons.Default.Pause, contentDescription = "暂停", tint = Color.White) },
+                label = "暂停",
+                large = true,
+                onClick = onPause
+            )
+        }
+
+        ControlCircleButton(
+            icon = { Icon(Icons.Default.Refresh, contentDescription = "重来", tint = Color.White) },
+            label = "重来",
+            onClick = onRestart
+        )
+
+        ControlCircleButton(
+            icon = { Icon(Icons.Default.Stop, contentDescription = "结束", tint = Color(0xFFFF8A80)) },
+            label = "结束",
+            onClick = onStop
         )
     }
 }
@@ -413,9 +638,12 @@ private fun ControlCircleButton(
 @Composable
 private fun AudioMixerSheetContent(
     activeChannels: List<com.offline.tomatotodo.pure.domain.model.MixerChannel>,
+    presets: List<AudioScenePreset>,
     isMuted: Boolean,
     onToggleTrack: (com.offline.tomatotodo.pure.domain.model.AudioTrack) -> Unit,
     onVolumeChange: (String, Float) -> Unit,
+    onApplyPreset: (AudioScenePreset) -> Unit,
+    onRequestSavePreset: () -> Unit,
     onToggleMute: () -> Unit,
     onStopAll: () -> Unit
 ) {
@@ -436,6 +664,11 @@ private fun AudioMixerSheetContent(
         ) {
             Text("离线白噪音混音台（最多 3 轨）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Row {
+                if (activeChannels.isNotEmpty()) {
+                    IconButton(onClick = onRequestSavePreset) {
+                        Icon(Icons.Default.BookmarkAdd, contentDescription = "存为预设")
+                    }
+                }
                 IconButton(onClick = onToggleMute) {
                     Icon(
                         if (isMuted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
@@ -448,8 +681,21 @@ private fun AudioMixerSheetContent(
             }
         }
 
+        if (presets.isNotEmpty()) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(presets) { preset ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { onApplyPreset(preset) },
+                        label = { Text("🎧 ${preset.name}") }
+                    )
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+
         if (activeChannels.isNotEmpty()) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             activeChannels.forEach { ch ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),

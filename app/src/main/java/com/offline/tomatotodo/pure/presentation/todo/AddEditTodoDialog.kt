@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -35,35 +37,74 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.offline.tomatotodo.pure.domain.model.CollectionId
 import com.offline.tomatotodo.pure.domain.model.HabitCycle
 import com.offline.tomatotodo.pure.domain.model.ProgressUnit
 import com.offline.tomatotodo.pure.domain.model.TimingMode
+import com.offline.tomatotodo.pure.domain.model.TodoCollection
+import com.offline.tomatotodo.pure.domain.model.TodoItem
 import com.offline.tomatotodo.pure.domain.model.TodoKind
 
 @Composable
 fun AddEditTodoDialog(
+    initialTodo: TodoItem? = null,
+    collections: List<TodoCollection> = emptyList(),
+    initialCollectionId: CollectionId? = initialTodo?.collectionId,
     onDismiss: () -> Unit,
     onConfirm: (
         name: String,
         timingMode: TimingMode,
         kind: TodoKind,
-        hideNextDayAfterComplete: Boolean
+        hideNextDayAfterComplete: Boolean,
+        collectionId: CollectionId?
     ) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var selectedType by remember { mutableIntStateOf(0) } // 0=Normal, 1=Goal, 2=Habit
-    var timingChoice by remember { mutableIntStateOf(0) } // 0=Countdown, 1=CountUp, 2=NoTimer
-    var countdownMinutesText by remember { mutableStateOf("25") }
-    var customMinutesMode by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf(initialTodo?.name?.value ?: "") }
+    var selectedType by remember {
+        mutableIntStateOf(
+            when (initialTodo?.kind) {
+                is TodoKind.Goal -> 1
+                is TodoKind.Habit -> 2
+                else -> 0
+            }
+        )
+    }
+    var timingChoice by remember {
+        mutableIntStateOf(
+            when (initialTodo?.timingMode) {
+                TimingMode.CountUp -> 1
+                TimingMode.NoTimer -> 2
+                else -> 0
+            }
+        )
+    }
+    var countdownMinutesText by remember {
+        mutableStateOf(
+            ((initialTodo?.timingMode as? TimingMode.Countdown)?.minutes ?: 25).toString()
+        )
+    }
+    var customMinutesMode by remember {
+        val m = (initialTodo?.timingMode as? TimingMode.Countdown)?.minutes ?: 25
+        mutableStateOf(m != 25 && m != 35)
+    }
 
-    var goalTargetText by remember { mutableStateOf("300") }
-    var goalUnit by remember { mutableStateOf(ProgressUnit.MINUTES) }
+    var goalTargetText by remember {
+        mutableStateOf(((initialTodo?.kind as? TodoKind.Goal)?.targetValue ?: 300).toString())
+    }
+    var goalUnit by remember {
+        mutableStateOf((initialTodo?.kind as? TodoKind.Goal)?.unit ?: ProgressUnit.MINUTES)
+    }
 
-    var habitCycle by remember { mutableStateOf(HabitCycle.DAILY) }
-    var habitTargetText by remember { mutableStateOf("1") }
+    var habitCycle by remember {
+        mutableStateOf((initialTodo?.kind as? TodoKind.Habit)?.cycle ?: HabitCycle.DAILY)
+    }
+    var habitTargetText by remember {
+        mutableStateOf(((initialTodo?.kind as? TodoKind.Habit)?.targetCount ?: 1).toString())
+    }
 
+    var selectedCollectionId by remember { mutableStateOf(initialCollectionId) }
     var showAdvanced by remember { mutableStateOf(false) }
-    var hideNextDay by remember { mutableStateOf(false) }
+    var hideNextDay by remember { mutableStateOf(initialTodo?.hideNextDayAfterComplete ?: false) }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -85,7 +126,7 @@ fun AddEditTodoDialog(
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = "关闭")
                     }
-                    Text("添加待办", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(if (initialTodo == null) "添加待办" else "编辑待办", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     IconButton(onClick = {
                         val mins = countdownMinutesText.toIntOrNull()?.coerceIn(1, 300) ?: 25
                         val timing = when (timingChoice) {
@@ -93,18 +134,23 @@ fun AddEditTodoDialog(
                             2 -> TimingMode.NoTimer
                             else -> TimingMode.Countdown(mins)
                         }
+                        val existingGoal = initialTodo?.kind as? TodoKind.Goal
+                        val existingHabit = initialTodo?.kind as? TodoKind.Habit
                         val kind = when (selectedType) {
                             1 -> TodoKind.Goal(
                                 targetValue = goalTargetText.toIntOrNull()?.coerceAtLeast(1) ?: 100,
+                                completedValue = existingGoal?.completedValue ?: 0,
                                 unit = goalUnit
                             )
                             2 -> TodoKind.Habit(
                                 cycle = habitCycle,
-                                targetCount = habitTargetText.toIntOrNull()?.coerceAtLeast(1) ?: 1
+                                targetCount = habitTargetText.toIntOrNull()?.coerceAtLeast(1) ?: 1,
+                                completedCount = existingHabit?.completedCount ?: 0,
+                                nextResetEpochDay = existingHabit?.nextResetEpochDay ?: 0L
                             )
                             else -> TodoKind.Normal
                         }
-                        onConfirm(name, timing, kind, hideNextDay)
+                        onConfirm(name, timing, kind, hideNextDay, selectedCollectionId)
                     }) {
                         Icon(Icons.Default.Check, contentDescription = "确定")
                     }
@@ -234,6 +280,27 @@ fun AddEditTodoDialog(
                     modifier = Modifier.align(Alignment.CenterHorizontally)
                 ) {
                     Text(if (showAdvanced) "收起高级设置" else "展开更多高级设置")
+                }
+
+                if (collections.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    Text("所属待办集", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        item {
+                            FilterChip(
+                                selected = selectedCollectionId == null,
+                                onClick = { selectedCollectionId = null },
+                                label = { Text("收件箱") }
+                            )
+                        }
+                        items(collections, key = { it.id.value }) { col ->
+                            FilterChip(
+                                selected = selectedCollectionId == col.id,
+                                onClick = { selectedCollectionId = col.id },
+                                label = { Text(col.name.value) }
+                            )
+                        }
+                    }
                 }
 
                 if (showAdvanced) {

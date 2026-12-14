@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.offline.tomatotodo.pure.application.focus.CompleteFocusUseCase
 import com.offline.tomatotodo.pure.application.todo.CreateTodoUseCase
 import com.offline.tomatotodo.pure.application.todo.RolloverMidnightUseCase
+import com.offline.tomatotodo.pure.application.todo.UpdateTodoUseCase
 import com.offline.tomatotodo.pure.domain.port.ClockProvider
 import com.offline.tomatotodo.pure.infrastructure.audio.MultiTrackAudioMixer
 import com.offline.tomatotodo.pure.infrastructure.importexport.LocalResourceAndBackupManager
@@ -34,6 +35,7 @@ class AppContainer(app: Application) {
     private val rolloverStore = DataStoreRolloverStore(app)
 
     val createTodoUseCase = CreateTodoUseCase(todoRepository, clockProvider)
+    val updateTodoUseCase = UpdateTodoUseCase(todoRepository, clockProvider)
     val rolloverMidnightUseCase = RolloverMidnightUseCase(todoRepository, rolloverStore, clockProvider)
     val completeFocusUseCase = CompleteFocusUseCase(todoRepository, focusRecordRepository, clockProvider)
 

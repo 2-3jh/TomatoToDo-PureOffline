@@ -50,6 +50,12 @@ class FocusTimerController(
     val wallpaper: StateFlow<AmbientWallpaper> = sessionStore.wallpaperFlow
         .stateIn(scope, SharingStarted.Eagerly, AmbientWallpaper.FLOW_AURORA)
 
+    val clockScale: StateFlow<Float> = sessionStore.clockScaleFlow
+        .stateIn(scope, SharingStarted.Eagerly, 1.0f)
+
+    val audioPresets: StateFlow<List<AudioScenePreset>> = sessionStore.audioPresetsFlow
+        .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
     private var currentActiveTodo: TodoItem? = null
 
     init {
@@ -75,6 +81,36 @@ class FocusTimerController(
 
     fun selectWallpaper(wallpaper: AmbientWallpaper) {
         scope.launch { sessionStore.saveWallpaper(wallpaper) }
+    }
+
+    fun selectClockScale(scale: Float) {
+        scope.launch { sessionStore.saveClockScale(scale) }
+    }
+
+    fun saveCurrentAudioPreset(name: String) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val channels = audioMixer.activeChannels.value.map {
+            AudioPresetChannel(it.track.id, it.volume)
+        }
+        if (channels.isEmpty()) return
+        scope.launch {
+            sessionStore.saveAudioPreset(AudioScenePreset(clean, channels))
+        }
+    }
+
+    fun applyAudioPreset(preset: AudioScenePreset) {
+        val catalog = com.offline.tomatotodo.pure.infrastructure.audio.BuiltInAudioCatalog.tracks
+        val pairs = preset.channels.mapNotNull { ch ->
+            catalog.firstOrNull { it.id == ch.trackId }?.let { it to ch.volume }
+        }
+        if (pairs.isNotEmpty()) {
+            audioMixer.applyPreset(pairs)
+        }
+    }
+
+    fun deleteAudioPreset(name: String) {
+        scope.launch { sessionStore.deleteAudioPreset(name) }
     }
 
     fun startFocus(item: TodoItem, queueIds: List<TodoId> = emptyList()) {
@@ -127,7 +163,7 @@ class FocusTimerController(
         startFocus(item, curQueue)
     }
 
-    fun stop(abandonReason: String = "") {
+    fun stop(abandonReason: String = "", note: String = "") {
         val finished = stateMachine.stop()
         _snapshot.value = TimerUiSnapshot()
         audioMixer.stopAll()
@@ -142,7 +178,8 @@ class FocusTimerController(
                     startedAtMillis = finished.startedAtMillis,
                     endedAtMillis = now,
                     abandoned = !isCountUpCompletion,
-                    abandonReason = abandonReason
+                    abandonReason = abandonReason,
+                    note = note
                 )
             }
         }

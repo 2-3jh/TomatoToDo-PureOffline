@@ -229,6 +229,50 @@ fun StatsAndCheckInScreen(
                 }
             }
         }
+
+        // Focus Notes Timeline (Study Journal)
+        item {
+            val notedRecords = remember(allRecords) {
+                allRecords.filter { it.note.isNotBlank() || !it.abandoned }.take(15)
+            }
+            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("专注心得时间轴（学习手账）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Spacer(Modifier.height(8.dp))
+                    if (notedRecords.isEmpty()) {
+                        Text("完成专注并写下一句心得后，将在这里形成学习手账时间轴。", fontSize = 13.sp, color = Color.Gray)
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            notedRecords.forEach { rec ->
+                                val timeText = remember(rec.endedAtMillis) {
+                                    java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+                                        .format(java.util.Date(rec.endedAtMillis))
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(modifier = Modifier.padding(12.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(rec.todoNameSnapshot, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                            Text("$timeText · ${rec.durationMinutes}m", fontSize = 11.sp, color = Color.Gray)
+                                        }
+                                        if (rec.note.isNotBlank()) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(rec.note, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showAddEventDialog) {

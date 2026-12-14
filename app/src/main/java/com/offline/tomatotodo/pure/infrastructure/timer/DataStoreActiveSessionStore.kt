@@ -2,10 +2,13 @@ package com.offline.tomatotodo.pure.infrastructure.timer
 
 import android.content.Context
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import org.json.JSONArray
+import org.json.JSONObject
 import com.offline.tomatotodo.pure.domain.model.ActiveSession
 import com.offline.tomatotodo.pure.domain.model.AmbientWallpaper
 import com.offline.tomatotodo.pure.domain.model.ClockStyle
@@ -17,6 +20,17 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private val Context.focusSessionDataStore by preferencesDataStore(name = "focus_session_store")
+
+data class AudioPresetChannel(
+    val trackId: String,
+    val volume: Float
+)
+
+data class AudioScenePreset(
+    val name: String,
+    val channels: List<AudioPresetChannel>,
+    val builtIn: Boolean = false
+)
 
 /**
  * Local DataStore persistence for active focus sessions and focus UI preferences
@@ -39,7 +53,22 @@ class DataStoreActiveSessionStore(private val context: Context) {
 
         val CLOCK_STYLE = stringPreferencesKey("pref_clock_style")
         val WALLPAPER = stringPreferencesKey("pref_wallpaper")
+        val CLOCK_SCALE = floatPreferencesKey("pref_clock_scale")
+        val AUDIO_PRESETS = stringPreferencesKey("pref_audio_presets")
     }
+
+    private val defaultPresets = listOf(
+        AudioScenePreset(
+            name = "围炉自习",
+            channels = listOf(AudioPresetChannel("bonfire", 0.7f), AudioPresetChannel("wind_leaf", 0.4f)),
+            builtIn = true
+        ),
+        AudioScenePreset(
+            name = "静心书房",
+            channels = listOf(AudioPresetChannel("piano", 0.6f), AudioPresetChannel("ticking3", 0.35f)),
+            builtIn = true
+        )
+    )
 
     val clockStyleFlow: Flow<ClockStyle> = context.focusSessionDataStore.data.map { prefs ->
         val raw = prefs[Keys.CLOCK_STYLE] ?: ClockStyle.STANDARD_RING.name
@@ -51,12 +80,79 @@ class DataStoreActiveSessionStore(private val context: Context) {
         runCatching { AmbientWallpaper.valueOf(raw) }.getOrDefault(AmbientWallpaper.FLOW_AURORA)
     }
 
+    val clockScaleFlow: Flow<Float> = context.focusSessionDataStore.data.map { prefs ->
+        (prefs[Keys.CLOCK_SCALE] ?: 1.0f).coerceIn(0.6f, 1.6f)
+    }
+
+    val audioPresetsFlow: Flow<List<AudioScenePreset>> = context.focusSessionDataStore.data.map { prefs ->
+        val raw = prefs[Keys.AUDIO_PRESETS] ?: return@map defaultPresets
+        val custom = runCatching { decodePresets(raw) }.getOrDefault(emptyList())
+        defaultPresets + custom
+    }
+
     suspend fun saveClockStyle(style: ClockStyle) {
         context.focusSessionDataStore.edit { it[Keys.CLOCK_STYLE] = style.name }
     }
 
     suspend fun saveWallpaper(wallpaper: AmbientWallpaper) {
         context.focusSessionDataStore.edit { it[Keys.WALLPAPER] = wallpaper.name }
+    }
+
+    suspend fun saveClockScale(scale: Float) {
+        context.focusSessionDataStore.edit { it[Keys.CLOCK_SCALE] = scale.coerceIn(0.6f, 1.6f) }
+    }
+
+    suspend fun saveAudioPreset(preset: AudioScenePreset) {
+        context.focusSessionDataStore.edit { prefs ->
+            val current = prefs[Keys.AUDIO_PRESETS]?.let {
+                runCatching { decodePresets(it) }.getOrDefault(emptyList())
+            } ?: emptyList()
+            val updated = current.filterNot { it.name == preset.name } + preset.copy(builtIn = false)
+            prefs[Keys.AUDIO_PRESETS] = encodePresets(updated)
+        }
+    }
+
+    suspend fun deleteAudioPreset(name: String) {
+        context.focusSessionDataStore.edit { prefs ->
+            val current = prefs[Keys.AUDIO_PRESETS]?.let {
+                runCatching { decodePresets(it) }.getOrDefault(emptyList())
+            } ?: emptyList()
+            prefs[Keys.AUDIO_PRESETS] = encodePresets(current.filterNot { it.name == name })
+        }
+    }
+
+    private fun encodePresets(list: List<AudioScenePreset>): String {
+        val arr = JSONArray()
+        list.forEach { p ->
+            val chArr = JSONArray()
+            p.channels.forEach { c ->
+                chArr.put(JSONObject().apply {
+                    put("trackId", c.trackId)
+                    put("volume", c.volume.toDouble())
+                })
+            }
+            arr.put(JSONObject().apply {
+                put("name", p.name)
+                put("channels", chArr)
+            })
+        }
+        return arr.toString()
+    }
+
+    private fun decodePresets(json: String): List<AudioScenePreset> {
+        val arr = JSONArray(json)
+        val res = mutableListOf<AudioScenePreset>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            val chArr = obj.getJSONArray("channels")
+            val chs = mutableListOf<AudioPresetChannel>()
+            for (j in 0 until chArr.length()) {
+                val c = chArr.getJSONObject(j)
+                chs.add(AudioPresetChannel(c.getString("trackId"), c.getDouble("volume").toFloat()))
+            }
+            res.add(AudioScenePreset(obj.getString("name"), chs, builtIn = false))
+        }
+        return res
     }
 
     suspend fun saveSession(session: ActiveSession) {

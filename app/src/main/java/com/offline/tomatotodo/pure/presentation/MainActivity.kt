@@ -119,7 +119,11 @@ private val CARD_BG_DRAWABLES = listOf(
 fun TomatoPureMainScreen(viewModel: TodoViewModel, container: com.offline.tomatotodo.pure.AppContainer) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddTodoDialog by remember { mutableStateOf(false) }
+    var editingTodo by remember { mutableStateOf<TodoItem?>(null) }
+    var actionCandidate by remember { mutableStateOf<TodoItem?>(null) }
     var showAddCollectionDialog by remember { mutableStateOf(false) }
+    var activeCollectionDetail by remember { mutableStateOf<TodoCollection?>(null) }
+    var presetCollectionId by remember { mutableStateOf<com.offline.tomatotodo.pure.domain.model.CollectionId?>(null) }
     var deleteCandidate by remember { mutableStateOf<TodoItem?>(null) }
     var showFocusScreen by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
@@ -222,10 +226,11 @@ fun TomatoPureMainScreen(viewModel: TodoViewModel, container: com.offline.tomato
                 0 -> TodoListTab(
                     todos = todos,
                     onStartClick = { viewModel.startTodoFocus(it) { showFocusScreen = true } },
-                    onLongPress = { deleteCandidate = it }
+                    onLongPress = { actionCandidate = it }
                 )
                 1 -> CollectionListTab(
                     collections = collections,
+                    onOpenDetail = { activeCollectionDetail = it },
                     onSerialStart = { viewModel.startCollectionSerial(it) { showFocusScreen = true } },
                     onDelete = { viewModel.deleteCollection(it.id) }
                 )
@@ -265,10 +270,104 @@ fun TomatoPureMainScreen(viewModel: TodoViewModel, container: com.offline.tomato
 
     if (showAddTodoDialog) {
         AddEditTodoDialog(
-            onDismiss = { showAddTodoDialog = false },
-            onConfirm = { name, timing, kind, hideNextDay ->
-                viewModel.createTodo(name, timing, kind, hideNextDay) {
+            collections = collections,
+            initialCollectionId = presetCollectionId,
+            onDismiss = {
+                showAddTodoDialog = false
+                presetCollectionId = null
+            },
+            onConfirm = { name, timing, kind, hideNextDay, colId ->
+                viewModel.createTodo(name, timing, kind, hideNextDay, colId) {
                     showAddTodoDialog = false
+                    presetCollectionId = null
+                }
+            }
+        )
+    }
+
+    editingTodo?.let { target ->
+        AddEditTodoDialog(
+            initialTodo = target,
+            collections = collections,
+            onDismiss = { editingTodo = null },
+            onConfirm = { name, timing, kind, hideNextDay, colId ->
+                viewModel.updateTodo(target, name, timing, kind, hideNextDay, colId) {
+                    editingTodo = null
+                }
+            }
+        )
+    }
+
+    actionCandidate?.let { target ->
+        AlertDialog(
+            onDismissRequest = { actionCandidate = null },
+            title = { Text(target.name.value) },
+            text = { Text("请选择要执行的操作") },
+            confirmButton = {
+                TextButton(onClick = {
+                    editingTodo = target
+                    actionCandidate = null
+                }) { Text("编辑待办") }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    deleteCandidate = target
+                    actionCandidate = null
+                }) { Text("删除") }
+            }
+        )
+    }
+
+    activeCollectionDetail?.let { col ->
+        val colTodos by viewModel.observeTodosInCollection(col.id).collectAsState(initial = emptyList())
+        AlertDialog(
+            onDismissRequest = { activeCollectionDetail = null },
+            title = { Text("待办集 · ${col.name.value}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (colTodos.isEmpty()) {
+                        Text("该待办集下暂无待办，点击下方「+ 添加待办」放入任务。", fontSize = 13.sp, color = Color.Gray)
+                    } else {
+                        colTodos.forEach { item ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        activeCollectionDetail = null
+                                        viewModel.startTodoFocus(item) { showFocusScreen = true }
+                                    }
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.name.value, fontWeight = FontWeight.Medium)
+                                    Text(formatSubtitle(item), fontSize = 11.sp, color = Color.Gray)
+                                }
+                                TextButton(onClick = {
+                                    editingTodo = item
+                                    activeCollectionDetail = null
+                                }) { Text("编辑") }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    presetCollectionId = col.id
+                    activeCollectionDetail = null
+                    showAddTodoDialog = true
+                }) { Text("+ 添加待办") }
+            },
+            dismissButton = {
+                if (colTodos.isNotEmpty() && col.serialExecution) {
+                    TextButton(onClick = {
+                        activeCollectionDetail = null
+                        viewModel.startCollectionSerial(col) { showFocusScreen = true }
+                    }) { Text("连续执行") }
+                } else {
+                    TextButton(onClick = { activeCollectionDetail = null }) { Text("关闭") }
                 }
             }
         )
@@ -411,6 +510,7 @@ private fun formatSubtitle(item: TodoItem): String {
 @Composable
 private fun CollectionListTab(
     collections: List<TodoCollection>,
+    onOpenDetail: (TodoCollection) -> Unit,
     onSerialStart: (TodoCollection) -> Unit,
     onDelete: (TodoCollection) -> Unit
 ) {
@@ -428,7 +528,9 @@ private fun CollectionListTab(
             Card(
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(containerColor = Color(col.colorArgb)),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenDetail(col) }
             ) {
                 Row(
                     modifier = Modifier

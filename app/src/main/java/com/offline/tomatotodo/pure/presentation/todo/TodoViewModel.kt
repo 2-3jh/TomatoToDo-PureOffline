@@ -149,6 +149,32 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun observeTodosInCollection(collectionId: CollectionId) =
+        container.todoRepository.observeTodosByCollection(collectionId)
+
+    fun updateTodo(
+        existing: TodoItem,
+        rawName: String,
+        timingMode: TimingMode,
+        kind: TodoKind,
+        hideNextDayAfterComplete: Boolean,
+        collectionId: CollectionId?,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val result = container.updateTodoUseCase(
+                existing = existing,
+                rawName = rawName,
+                timingMode = timingMode,
+                kind = kind,
+                collectionId = collectionId,
+                hideNextDayAfterComplete = hideNextDayAfterComplete
+            )
+            result.onSuccess { onSuccess() }
+                .onFailure { _errorMessage.value = it.message ?: "更新失败" }
+        }
+    }
+
     fun deleteTodo(id: TodoId) {
         viewModelScope.launch { container.todoRepository.delete(id) }
     }

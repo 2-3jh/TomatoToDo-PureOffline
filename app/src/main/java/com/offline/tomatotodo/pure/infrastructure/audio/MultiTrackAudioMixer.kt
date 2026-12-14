@@ -129,6 +129,19 @@ class MultiTrackAudioMixer(private val context: Context) {
         abandonAudioFocus()
     }
 
+    fun applyPreset(tracksWithVolume: List<Pair<AudioTrack, Float>>) {
+        stopAll()
+        val limited = tracksWithVolume.take(MAX_ACTIVE_TRACKS)
+        val started = mutableListOf<MixerChannel>()
+        limited.forEach { (track, vol) ->
+            val ch = MixerChannel(track = track, volume = vol.coerceIn(0f, 1f))
+            if (startPlayer(ch)) {
+                started.add(ch)
+            }
+        }
+        _activeChannels.value = started
+    }
+
     fun playCompletionChime() {
         runCatching {
             val mp = MediaPlayer.create(context, R.raw.ring_complete) ?: return
