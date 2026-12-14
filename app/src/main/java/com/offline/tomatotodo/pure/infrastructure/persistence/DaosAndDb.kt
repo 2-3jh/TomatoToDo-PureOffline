@@ -56,6 +56,9 @@ interface CollectionDao {
 
 @Dao
 interface FocusRecordDao {
+    @Query("SELECT * FROM focus_records ORDER BY startedAtMillis DESC")
+    fun observeAll(): Flow<List<FocusRecordEntity>>
+
     @Query("SELECT * FROM focus_records WHERE epochDay = :epochDay ORDER BY startedAtMillis DESC")
     fun observeByEpochDay(epochDay: Long): Flow<List<FocusRecordEntity>>
 

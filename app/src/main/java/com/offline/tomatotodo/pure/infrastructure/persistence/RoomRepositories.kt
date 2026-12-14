@@ -62,6 +62,9 @@ class RoomCollectionRepository(private val dao: CollectionDao) : CollectionRepos
 }
 
 class RoomFocusRecordRepository(private val dao: FocusRecordDao) : FocusRecordRepository {
+    override fun observeAll(): Flow<List<FocusRecord>> =
+        dao.observeAll().map { list -> list.map { it.toDomain() } }
+
     override fun observeRecordsByEpochDay(epochDay: Long): Flow<List<FocusRecord>> =
         dao.observeByEpochDay(epochDay).map { list -> list.map { it.toDomain() } }
 

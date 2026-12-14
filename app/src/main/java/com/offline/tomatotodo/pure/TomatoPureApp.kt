@@ -11,6 +11,7 @@ import com.offline.tomatotodo.pure.infrastructure.persistence.AppDatabase
 import com.offline.tomatotodo.pure.infrastructure.persistence.DataStoreRolloverStore
 import com.offline.tomatotodo.pure.infrastructure.persistence.RoomCollectionRepository
 import com.offline.tomatotodo.pure.infrastructure.persistence.RoomFocusRecordRepository
+import com.offline.tomatotodo.pure.infrastructure.persistence.RoomFutureEventRepository
 import com.offline.tomatotodo.pure.infrastructure.persistence.RoomTodoRepository
 import com.offline.tomatotodo.pure.infrastructure.persistence.SystemClockProvider
 import com.offline.tomatotodo.pure.infrastructure.timer.DataStoreActiveSessionStore
@@ -27,6 +28,7 @@ class AppContainer(app: Application) {
     val todoRepository = RoomTodoRepository(database.todoDao())
     val collectionRepository = RoomCollectionRepository(database.collectionDao())
     val focusRecordRepository = RoomFocusRecordRepository(database.focusRecordDao())
+    val futureEventRepository = RoomFutureEventRepository(database.futureEventDao())
     private val rolloverStore = DataStoreRolloverStore(app)
 
     val createTodoUseCase = CreateTodoUseCase(todoRepository, clockProvider)

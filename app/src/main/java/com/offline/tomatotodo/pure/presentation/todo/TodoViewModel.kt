@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.offline.tomatotodo.pure.AppContainer
 import com.offline.tomatotodo.pure.domain.model.CollectionId
+import com.offline.tomatotodo.pure.domain.model.FocusRecord
+import com.offline.tomatotodo.pure.domain.model.FutureEvent
 import com.offline.tomatotodo.pure.domain.model.TimingMode
 import com.offline.tomatotodo.pure.domain.model.TodoCollection
 import com.offline.tomatotodo.pure.domain.model.TodoId
@@ -26,6 +28,14 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
 
     val collections: StateFlow<List<TodoCollection>> = container.collectionRepository
         .observeCollections()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val allFocusRecords: StateFlow<List<FocusRecord>> = container.focusRecordRepository
+        .observeAll()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val futureEvents: StateFlow<List<FutureEvent>> = container.futureEventRepository
+        .observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _errorMessage = MutableStateFlow<String?>(null)
@@ -149,6 +159,29 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
 
     fun clearError() {
         _errorMessage.value = null
+    }
+
+    fun showMessage(msg: String) {
+        _errorMessage.value = msg
+    }
+
+    fun currentEpochDay(): Long = container.clockProvider.currentEpochDay()
+
+    fun createFutureEvent(title: String, targetEpochDay: Long, colorArgb: Int, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            container.futureEventRepository.save(
+                FutureEvent(
+                    title = title,
+                    targetEpochDay = targetEpochDay,
+                    colorArgb = colorArgb
+                )
+            )
+            onSuccess()
+        }
+    }
+
+    fun deleteFutureEvent(id: Long) {
+        viewModelScope.launch { container.futureEventRepository.delete(id) }
     }
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {

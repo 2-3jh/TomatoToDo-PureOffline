@@ -79,6 +79,7 @@ import com.offline.tomatotodo.pure.domain.model.TodoCollection
 import com.offline.tomatotodo.pure.domain.model.TodoItem
 import com.offline.tomatotodo.pure.domain.model.TodoKind
 import com.offline.tomatotodo.pure.presentation.focus.FocusTimerScreen
+import com.offline.tomatotodo.pure.presentation.stats.StatsAndCheckInScreen
 import com.offline.tomatotodo.pure.presentation.theme.PresetSwatchColors
 import com.offline.tomatotodo.pure.presentation.theme.TomatoPureTheme
 import com.offline.tomatotodo.pure.presentation.todo.AddEditTodoDialog
@@ -225,7 +226,10 @@ fun TomatoPureMainScreen(viewModel: TodoViewModel) {
                     onSerialStart = { viewModel.startCollectionSerial(it) { showFocusScreen = true } },
                     onDelete = { viewModel.deleteCollection(it.id) }
                 )
-                2 -> PlaceholderMilestoneTab("M3 里程碑：统计图表 & 未来倒计时 & 本地打卡")
+                2 -> StatsAndCheckInScreen(
+                    viewModel = viewModel,
+                    onShowMessage = { viewModel.showMessage(it) }
+                )
                 3 -> PlaceholderMilestoneTab("M4 里程碑：学霸锁机 & 资源导入 (.ttpack) & 备份 (.tdbak)")
             }
 

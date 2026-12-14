@@ -28,6 +28,7 @@ interface CollectionRepository {
 }
 
 interface FocusRecordRepository {
+    fun observeAll(): Flow<List<FocusRecord>>
     fun observeRecordsByEpochDay(epochDay: Long): Flow<List<FocusRecord>>
     suspend fun insertAll(records: List<FocusRecord>)
 }
