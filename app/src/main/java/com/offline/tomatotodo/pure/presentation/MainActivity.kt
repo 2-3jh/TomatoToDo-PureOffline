@@ -350,7 +350,7 @@ fun TomatoPureMainScreen(
                                     .fillMaxWidth()
                                     .clickable {
                                         activeCollectionDetail = null
-                                        viewModel.startTodoFocus(item) { showFocusScreen = true }
+                                        viewModel.startTodoFocus(item) { onShowFocusScreenChange(true) }
                                     }
                                     .padding(vertical = 4.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -380,7 +380,7 @@ fun TomatoPureMainScreen(
                 if (colTodos.isNotEmpty() && col.serialExecution) {
                     TextButton(onClick = {
                         activeCollectionDetail = null
-                        viewModel.startCollectionSerial(col) { showFocusScreen = true }
+                        viewModel.startCollectionSerial(col) { onShowFocusScreenChange(true) }
                     }) { Text("连续执行") }
                 } else {
                     TextButton(onClick = { activeCollectionDetail = null }) { Text("关闭") }
