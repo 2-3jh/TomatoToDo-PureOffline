@@ -15,12 +15,72 @@ data class FocusRecord(
 
 enum class FocusSessionState { IDLE, RUNNING, PAUSED, RESTING }
 
+enum class ClockStyle(val id: Int, val displayName: String) {
+    STANDARD_RING(0, "普通圆环"),
+    DIGITAL_LED(1, "电子时钟"),
+    FLIP_CLOCK(2, "翻页时钟"),
+    DOODLE(3, "涂鸦风"),
+    MINIMAL_DIAL(4, "极简表盘"),
+    MATRIX_RAIN(5, "字符雨"),
+    FIREWORK_PARTICLES(6, "绚丽烟花"),
+    JELLY_BUBBLES(7, "果冻气泡"),
+    FLOW_POSTER(8, "流光海报"),
+    MINIMAL_DOTS(9, "极简圆点"),
+    ANALOG_CLOCK(10, "拟真时钟")
+}
+
+enum class AmbientWallpaper(val displayName: String, val isDynamic: Boolean) {
+    FLOW_AURORA("流光渐变", true),
+    COSMOS_STARFIELD("宇宙星河", true),
+    GINKGO_SKY("银杏天空", true),
+    CARD_1("晨曦云海", false),
+    CARD_2("静谧山湖", false),
+    CARD_3("暮色森林", false),
+    CARD_4("星空剪影", false),
+    CARD_5("海风微澜", false),
+    SEASON_1("季卡·初晴", false),
+    SEASON_2("季卡·夏夜", false),
+    SEASON_3("季卡·秋枫", false)
+}
+
+enum class AudioCategory(val title: String) {
+    NATURE("自然音"),
+    AMBIENT("氛围音乐"),
+    LIGHT("轻音乐")
+}
+
+data class AudioTrack(
+    val id: String,
+    val title: String,
+    val category: AudioCategory,
+    val rawResName: String
+)
+
+data class MixerChannel(
+    val track: AudioTrack,
+    val volume: Float = 0.7f
+)
+
 data class ActiveSession(
     val todoId: TodoId,
     val todoName: String,
     val timingMode: TimingMode,
     val state: FocusSessionState,
     val startedAtMillis: Long,
+    val baseElapsedMillis: Long,
     val targetEndElapsedMillis: Long,
-    val pausedRemainingMillis: Long
+    val pausedRemainingOrElapsedMillis: Long,
+    val totalDurationMillis: Long,
+    val remainingQueueIds: List<Long> = emptyList()
+)
+
+data class TimerUiSnapshot(
+    val state: FocusSessionState = FocusSessionState.IDLE,
+    val todoId: TodoId? = null,
+    val todoName: String = "",
+    val timingMode: TimingMode = TimingMode.Countdown(25),
+    val displayMillis: Long = 0L,
+    val totalMillis: Long = 1L,
+    val progress: Float = 1f,
+    val remainingQueueCount: Int = 0
 )

@@ -99,6 +99,30 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    val timerController = container.timerController
+
+    fun startTodoFocus(item: TodoItem, onOpenTimer: () -> Unit) {
+        if (item.timingMode == TimingMode.NoTimer) {
+            completeInstantTodo(item)
+        } else {
+            timerController.startFocus(item)
+            onOpenTimer()
+        }
+    }
+
+    fun startCollectionSerial(collection: TodoCollection, onOpenTimer: () -> Unit) {
+        viewModelScope.launch {
+            val allTodos = container.todoRepository.getAllTodos()
+            val colTodos = allTodos.filter { it.collectionId == collection.id && it.timingMode != TimingMode.NoTimer }
+            if (colTodos.isEmpty()) {
+                _errorMessage.value = "待办集「${collection.name.value}」暂无可计时的待办"
+                return@launch
+            }
+            timerController.startCollectionQueue(colTodos)
+            onOpenTimer()
+        }
+    }
+
     fun completeInstantTodo(item: TodoItem) {
         viewModelScope.launch {
             val now = container.clockProvider.nowMillis()

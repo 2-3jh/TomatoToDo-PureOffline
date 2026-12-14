@@ -72,11 +72,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offline.tomatotodo.pure.R
 import com.offline.tomatotodo.pure.TomatoPureApp
+import com.offline.tomatotodo.pure.domain.model.FocusSessionState
 import com.offline.tomatotodo.pure.domain.model.ProgressUnit
 import com.offline.tomatotodo.pure.domain.model.TimingMode
 import com.offline.tomatotodo.pure.domain.model.TodoCollection
 import com.offline.tomatotodo.pure.domain.model.TodoItem
 import com.offline.tomatotodo.pure.domain.model.TodoKind
+import com.offline.tomatotodo.pure.presentation.focus.FocusTimerScreen
 import com.offline.tomatotodo.pure.presentation.theme.PresetSwatchColors
 import com.offline.tomatotodo.pure.presentation.theme.TomatoPureTheme
 import com.offline.tomatotodo.pure.presentation.todo.AddEditTodoDialog
@@ -115,11 +117,21 @@ fun TomatoPureMainScreen(viewModel: TodoViewModel) {
     var showAddTodoDialog by remember { mutableStateOf(false) }
     var showAddCollectionDialog by remember { mutableStateOf(false) }
     var deleteCandidate by remember { mutableStateOf<TodoItem?>(null) }
+    var showFocusScreen by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val todos by viewModel.inboxTodos.collectAsState()
     val collections by viewModel.collections.collectAsState()
     val errorMsg by viewModel.errorMessage.collectAsState()
+    val timerSnapshot by viewModel.timerController.snapshot.collectAsState()
+
+    if (showFocusScreen) {
+        FocusTimerScreen(
+            controller = viewModel.timerController,
+            onMinimize = { showFocusScreen = false }
+        )
+        return
+    }
 
     LaunchedEffect(errorMsg) {
         errorMsg?.let {
@@ -205,12 +217,38 @@ fun TomatoPureMainScreen(viewModel: TodoViewModel) {
             when (selectedTab) {
                 0 -> TodoListTab(
                     todos = todos,
-                    onStartClick = { viewModel.completeInstantTodo(it) },
+                    onStartClick = { viewModel.startTodoFocus(it) { showFocusScreen = true } },
                     onLongPress = { deleteCandidate = it }
                 )
-                1 -> CollectionListTab(collections = collections, onDelete = { viewModel.deleteCollection(it.id) })
+                1 -> CollectionListTab(
+                    collections = collections,
+                    onSerialStart = { viewModel.startCollectionSerial(it) { showFocusScreen = true } },
+                    onDelete = { viewModel.deleteCollection(it.id) }
+                )
                 2 -> PlaceholderMilestoneTab("M3 里程碑：统计图表 & 未来倒计时 & 本地打卡")
                 3 -> PlaceholderMilestoneTab("M4 里程碑：学霸锁机 & 资源导入 (.ttpack) & 备份 (.tdbak)")
+            }
+
+            if (timerSnapshot.state != FocusSessionState.IDLE) {
+                val sec = (timerSnapshot.displayMillis / 1000L).coerceAtLeast(0L)
+                val timeStr = String.format("%02d:%02d", sec / 60L, sec % 60L)
+                Surface(
+                    color = MaterialTheme.colorScheme.primary,
+                    shape = RoundedCornerShape(24.dp),
+                    shadowElevation = 6.dp,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp)
+                        .clickable { showFocusScreen = true }
+                ) {
+                    Text(
+                        text = "⏱ ${timerSnapshot.todoName.ifBlank { "专注中" }} · $timeStr（点击返回）",
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    )
+                }
             }
         }
     }
@@ -363,6 +401,7 @@ private fun formatSubtitle(item: TodoItem): String {
 @Composable
 private fun CollectionListTab(
     collections: List<TodoCollection>,
+    onSerialStart: (TodoCollection) -> Unit,
     onDelete: (TodoCollection) -> Unit
 ) {
     if (collections.isEmpty()) {
@@ -396,8 +435,15 @@ private fun CollectionListTab(
                             fontSize = 12.sp
                         )
                     }
-                    TextButton(onClick = { onDelete(col) }) {
-                        Text("删除", color = Color.White)
+                    Row {
+                        if (col.serialExecution) {
+                            TextButton(onClick = { onSerialStart(col) }) {
+                                Text("连续执行", color = Color.White)
+                            }
+                        }
+                        TextButton(onClick = { onDelete(col) }) {
+                            Text("删除", color = Color.White)
+                        }
                     }
                 }
             }
