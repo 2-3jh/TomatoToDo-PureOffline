@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,8 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
+private val LocalClockAccentColor = compositionLocalOf { Color.White }
+
 @Composable
 fun FocusClockFace(
     style: ClockStyle,
@@ -62,6 +65,7 @@ fun FocusClockFace(
     todoName: String,
     statusLabel: String,
     customFontFamily: FontFamily? = null,
+    accentColor: Color = Color.White,
     minimalMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
@@ -73,10 +77,10 @@ fun FocusClockFace(
     val safeStatus = if (minimalMode) "" else statusLabel
 
     CompositionLocalProvider(
-        LocalTextStyle provides if (customFontFamily != null) {
-            LocalTextStyle.current.copy(fontFamily = customFontFamily)
-        } else {
-            LocalTextStyle.current
+        LocalClockAccentColor provides accentColor,
+        LocalTextStyle provides LocalTextStyle.current.let { base ->
+            if (customFontFamily != null) base.copy(fontFamily = customFontFamily, color = accentColor)
+            else base.copy(color = accentColor)
         }
     ) {
         when (style) {
@@ -103,18 +107,19 @@ private fun StandardRingClock(
     statusLabel: String,
     modifier: Modifier
 ) {
+    val accent = LocalClockAccentColor.current
     Box(modifier = modifier.size(260.dp), contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val stroke = 10.dp.toPx()
             drawArc(
-                color = Color.White.copy(alpha = 0.22f),
+                color = accent.copy(alpha = 0.22f),
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
                 style = Stroke(width = stroke, cap = StrokeCap.Round)
             )
             drawArc(
-                color = Color.White,
+                color = accent,
                 startAngle = -90f,
                 sweepAngle = 360f * progress.coerceIn(0f, 1f),
                 useCenter = false,
@@ -122,10 +127,12 @@ private fun StandardRingClock(
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(formatted, fontSize = 52.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Spacer(Modifier.height(6.dp))
-            Text(todoName, fontSize = 15.sp, color = Color.White.copy(alpha = 0.9f))
-            Text(statusLabel, fontSize = 12.sp, color = Color.White.copy(alpha = 0.7f))
+            Text(formatted, fontSize = 52.sp, fontWeight = FontWeight.Bold, color = accent)
+            if (todoName.isNotEmpty() || statusLabel.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                if (todoName.isNotEmpty()) Text(todoName, fontSize = 15.sp, color = accent.copy(alpha = 0.9f))
+                if (statusLabel.isNotEmpty()) Text(statusLabel, fontSize = 12.sp, color = accent.copy(alpha = 0.7f))
+            }
         }
     }
 }
@@ -307,6 +314,9 @@ private fun FlipHalfDigit(
     } else {
         Brush.verticalGradient(listOf(Color(0xFF191B22), Color(0xFF222630)))
     }
+    val accent = LocalClockAccentColor.current
+    val digitColor = if (accent == Color.White) Color(0xFFF3F4F6) else accent
+    val effectiveFont = LocalTextStyle.current.fontFamily ?: FontFamily.Monospace
     Box(
         modifier = modifier.background(bgBrush),
         contentAlignment = Alignment.Center
@@ -315,8 +325,8 @@ private fun FlipHalfDigit(
             text = digit,
             fontSize = 66.sp,
             fontWeight = FontWeight.ExtraBold,
-            fontFamily = FontFamily.Monospace,
-            color = Color(0xFFF3F4F6)
+            fontFamily = effectiveFont,
+            color = digitColor
         )
         if (shadeAlpha > 0f) {
             Box(

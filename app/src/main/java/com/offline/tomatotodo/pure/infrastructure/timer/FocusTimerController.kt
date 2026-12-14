@@ -7,6 +7,7 @@ import com.offline.tomatotodo.pure.application.focus.CompleteFocusUseCase
 import com.offline.tomatotodo.pure.application.focus.FocusTimerStateMachine
 import com.offline.tomatotodo.pure.domain.model.ActiveSession
 import com.offline.tomatotodo.pure.domain.model.AmbientWallpaper
+import com.offline.tomatotodo.pure.domain.model.ClockFontPreset
 import com.offline.tomatotodo.pure.domain.model.ClockStyle
 import com.offline.tomatotodo.pure.domain.model.FocusSessionState
 import com.offline.tomatotodo.pure.domain.model.TimerUiSnapshot
@@ -53,6 +54,15 @@ class FocusTimerController(
     val clockScale: StateFlow<Float> = sessionStore.clockScaleFlow
         .stateIn(scope, SharingStarted.Eagerly, 1.0f)
 
+    val clockFontPreset: StateFlow<ClockFontPreset> = sessionStore.clockFontFlow
+        .stateIn(scope, SharingStarted.Eagerly, ClockFontPreset.DEFAULT)
+
+    val clockColorArgb: StateFlow<Int> = sessionStore.clockColorArgbFlow
+        .stateIn(scope, SharingStarted.Eagerly, 0xFFFFFFFF.toInt())
+
+    val vibrationEnabled: StateFlow<Boolean> = sessionStore.vibrationEnabledFlow
+        .stateIn(scope, SharingStarted.Eagerly, true)
+
     val audioPresets: StateFlow<List<AudioScenePreset>> = sessionStore.audioPresetsFlow
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -85,6 +95,18 @@ class FocusTimerController(
 
     fun selectClockScale(scale: Float) {
         scope.launch { sessionStore.saveClockScale(scale) }
+    }
+
+    fun selectClockFontPreset(font: ClockFontPreset) {
+        scope.launch { sessionStore.saveClockFont(font) }
+    }
+
+    fun selectClockColorArgb(colorArgb: Int) {
+        scope.launch { sessionStore.saveClockColorArgb(colorArgb) }
+    }
+
+    fun setVibrationEnabled(enabled: Boolean) {
+        scope.launch { sessionStore.saveVibrationEnabled(enabled) }
     }
 
     fun saveCurrentAudioPreset(name: String) {

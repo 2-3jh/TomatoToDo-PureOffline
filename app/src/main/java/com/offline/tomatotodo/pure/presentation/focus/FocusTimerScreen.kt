@@ -46,8 +46,10 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
@@ -73,6 +75,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -106,6 +109,7 @@ import com.offline.tomatotodo.pure.R
 import com.offline.tomatotodo.pure.domain.model.AmbientWallpaper
 import com.offline.tomatotodo.pure.domain.model.AudioCategory
 import com.offline.tomatotodo.pure.domain.model.AudioTrack
+import com.offline.tomatotodo.pure.domain.model.ClockFontPreset
 import com.offline.tomatotodo.pure.domain.model.ClockStyle
 import com.offline.tomatotodo.pure.domain.model.FocusSessionState
 import com.offline.tomatotodo.pure.infrastructure.audio.BuiltInAudioCatalog
@@ -113,6 +117,17 @@ import com.offline.tomatotodo.pure.infrastructure.importexport.LocalResourceAndB
 import com.offline.tomatotodo.pure.infrastructure.timer.AudioScenePreset
 import com.offline.tomatotodo.pure.infrastructure.timer.FocusTimerController
 import java.io.File
+
+private val CLOCK_COLOR_SWATCHES = listOf(
+    0xFFFFFFFF.toInt(), // 纯白
+    0xFFFFD54F.toInt(), // 暖金
+    0xFF00E5FF.toInt(), // 极光青
+    0xFF69F0AE.toInt(), // 薄荷绿
+    0xFFFF80AB.toInt(), // 樱花粉
+    0xFFFFAB40.toInt(), // 落日橙
+    0xFFB388FF.toInt(), // 薰衣草紫
+    0xFF263238.toInt()  // 深墨黑
+)
 
 private val OFFLINE_MOTTOS = listOf(
     "当你相信自己时，没有什么是不可能的。",
@@ -132,6 +147,9 @@ fun FocusTimerScreen(
     val snapshot by controller.snapshot.collectAsState()
     val clockStyle by controller.clockStyle.collectAsState()
     val clockScale by controller.clockScale.collectAsState()
+    val clockFontPreset by controller.clockFontPreset.collectAsState()
+    val clockColorArgb by controller.clockColorArgb.collectAsState()
+    val vibrationEnabled by controller.vibrationEnabled.collectAsState()
     val wallpaper by controller.wallpaper.collectAsState()
     val activeChannels by controller.audioMixer.activeChannels.collectAsState()
     val audioPresets by controller.audioPresets.collectAsState()
@@ -146,11 +164,19 @@ fun FocusTimerScreen(
     val selectedCustomFontPath by (resourceManager?.selectedCustomFontPath
         ?: remember { kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }).collectAsState()
 
-    val customFontFamily = remember(selectedCustomFontPath) {
-        selectedCustomFontPath?.let { path ->
+    val customFontFamily = remember(selectedCustomFontPath, clockFontPreset) {
+        val imported = selectedCustomFontPath?.let { path ->
             runCatching { FontFamily(Typeface.createFromFile(File(path))) }.getOrNull()
         }
+        imported ?: when (clockFontPreset) {
+            ClockFontPreset.DEFAULT -> null
+            ClockFontPreset.MONOSPACE -> FontFamily.Monospace
+            ClockFontPreset.SERIF -> FontFamily.Serif
+            ClockFontPreset.SANS_SERIF -> FontFamily.SansSerif
+            ClockFontPreset.CURSIVE -> FontFamily.Cursive
+        }
     }
+    val clockAccentColor = Color(clockColorArgb)
     val customTracks = remember(importedWallpapers, resourceManager) {
         resourceManager?.customAudioTracks() ?: emptyList()
     }
@@ -252,7 +278,9 @@ fun FocusTimerScreen(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (vibrationEnabled) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                         standByMode = !standByMode
                     }
                 )
@@ -304,6 +332,7 @@ fun FocusTimerScreen(
                         todoName = "",
                         statusLabel = "",
                         customFontFamily = customFontFamily,
+                        accentColor = clockAccentColor,
                         minimalMode = true
                     )
                 }
@@ -337,7 +366,8 @@ fun FocusTimerScreen(
                             progress = snapshot.progress,
                             todoName = snapshot.todoName.ifBlank { "专注任务" },
                             statusLabel = statusLabel,
-                            customFontFamily = customFontFamily
+                            customFontFamily = customFontFamily,
+                            accentColor = clockAccentColor
                         )
                     }
                 }
@@ -453,7 +483,8 @@ fun FocusTimerScreen(
                             progress = snapshot.progress,
                             todoName = snapshot.todoName.ifBlank { "专注任务" },
                             statusLabel = statusLabel,
-                            customFontFamily = customFontFamily
+                            customFontFamily = customFontFamily,
+                            accentColor = clockAccentColor
                         )
                     }
                     if (snapshot.remainingQueueCount > 0) {
@@ -534,7 +565,11 @@ fun FocusTimerScreen(
 
     if (showStyleSheet) {
         ModalBottomSheet(onDismissRequest = { showStyleSheet = false }) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -549,13 +584,71 @@ fun FocusTimerScreen(
                     valueRange = 0.6f..1.6f
                 )
                 Spacer(Modifier.height(8.dp))
+                Text("时钟颜色", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(CLOCK_COLOR_SWATCHES) { argb ->
+                        val selected = argb == clockColorArgb
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(Color(argb))
+                                .border(
+                                    width = if (selected) 3.dp else 1.dp,
+                                    color = if (selected) Color(0xFF4285F4) else Color.Gray.copy(alpha = 0.4f),
+                                    shape = CircleShape
+                                )
+                                .clickable { controller.selectClockColorArgb(argb) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text("时钟字体", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ClockFontPreset.entries) { fontPreset ->
+                        val selected = selectedCustomFontPath == null && clockFontPreset == fontPreset
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                resourceManager?.setSelectedCustomFontPath(null)
+                                controller.selectClockFontPreset(fontPreset)
+                            },
+                            label = { Text(fontPreset.displayName) }
+                        )
+                    }
+                    items(importedFonts) { fontRes ->
+                        FilterChip(
+                            selected = selectedCustomFontPath == fontRes.path,
+                            onClick = { resourceManager?.setSelectedCustomFontPath(fontRes.path) },
+                            label = { Text("自定义: ${fontRes.name}") }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("触觉与完成震动", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        Text("按键反馈与计时结束时震动提醒", fontSize = 12.sp, color = Color.Gray)
+                    }
+                    Switch(
+                        checked = vibrationEnabled,
+                        onCheckedChange = { controller.setVibrationEnabled(it) }
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
                 Text("选择时钟样式（11 款，也支持双指捏合缩放）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 Spacer(Modifier.height(10.dp))
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(3),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.height(240.dp)
+                    modifier = Modifier.height(220.dp)
                 ) {
                     items(ClockStyle.entries) { style ->
                         val selected = style == clockStyle
@@ -574,27 +667,6 @@ fun FocusTimerScreen(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
-                            )
-                        }
-                    }
-                }
-                if (importedFonts.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    Text("已导入字体", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Spacer(Modifier.height(6.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        item {
-                            FilterChip(
-                                selected = selectedCustomFontPath == null,
-                                onClick = { resourceManager?.setSelectedCustomFontPath(null) },
-                                label = { Text("默认字体") }
-                            )
-                        }
-                        items(importedFonts) { fontRes ->
-                            FilterChip(
-                                selected = selectedCustomFontPath == fontRes.path,
-                                onClick = { resourceManager?.setSelectedCustomFontPath(fontRes.path) },
-                                label = { Text(fontRes.name) }
                             )
                         }
                     }

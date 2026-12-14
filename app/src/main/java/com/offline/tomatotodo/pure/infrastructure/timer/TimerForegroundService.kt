@@ -90,7 +90,9 @@ class TimerForegroundService : Service() {
                 }
 
                 if (didFinish) {
-                    vibrateOnce()
+                    if (controller.vibrationEnabled.value) {
+                        vibrateOnce()
+                    }
                     controller.handleCompletionTransition()
                 }
                 delay(250L)

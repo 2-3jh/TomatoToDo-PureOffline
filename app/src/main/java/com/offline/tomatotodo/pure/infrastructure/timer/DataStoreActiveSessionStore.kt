@@ -1,6 +1,7 @@
 package com.offline.tomatotodo.pure.infrastructure.timer
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -11,6 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.offline.tomatotodo.pure.domain.model.ActiveSession
 import com.offline.tomatotodo.pure.domain.model.AmbientWallpaper
+import com.offline.tomatotodo.pure.domain.model.ClockFontPreset
 import com.offline.tomatotodo.pure.domain.model.ClockStyle
 import com.offline.tomatotodo.pure.domain.model.FocusSessionState
 import com.offline.tomatotodo.pure.domain.model.TimingMode
@@ -54,6 +56,9 @@ class DataStoreActiveSessionStore(private val context: Context) {
         val CLOCK_STYLE = stringPreferencesKey("pref_clock_style")
         val WALLPAPER = stringPreferencesKey("pref_wallpaper")
         val CLOCK_SCALE = floatPreferencesKey("pref_clock_scale")
+        val CLOCK_FONT = stringPreferencesKey("pref_clock_font")
+        val CLOCK_COLOR = intPreferencesKey("pref_clock_color_argb")
+        val VIBRATION_ENABLED = booleanPreferencesKey("pref_vibration_enabled")
         val AUDIO_PRESETS = stringPreferencesKey("pref_audio_presets")
     }
 
@@ -84,6 +89,19 @@ class DataStoreActiveSessionStore(private val context: Context) {
         (prefs[Keys.CLOCK_SCALE] ?: 1.0f).coerceIn(0.6f, 1.6f)
     }
 
+    val clockFontFlow: Flow<ClockFontPreset> = context.focusSessionDataStore.data.map { prefs ->
+        val raw = prefs[Keys.CLOCK_FONT] ?: ClockFontPreset.DEFAULT.name
+        runCatching { ClockFontPreset.valueOf(raw) }.getOrDefault(ClockFontPreset.DEFAULT)
+    }
+
+    val clockColorArgbFlow: Flow<Int> = context.focusSessionDataStore.data.map { prefs ->
+        prefs[Keys.CLOCK_COLOR] ?: 0xFFFFFFFF.toInt()
+    }
+
+    val vibrationEnabledFlow: Flow<Boolean> = context.focusSessionDataStore.data.map { prefs ->
+        prefs[Keys.VIBRATION_ENABLED] ?: true
+    }
+
     val audioPresetsFlow: Flow<List<AudioScenePreset>> = context.focusSessionDataStore.data.map { prefs ->
         val raw = prefs[Keys.AUDIO_PRESETS] ?: return@map defaultPresets
         val custom = runCatching { decodePresets(raw) }.getOrDefault(emptyList())
@@ -100,6 +118,18 @@ class DataStoreActiveSessionStore(private val context: Context) {
 
     suspend fun saveClockScale(scale: Float) {
         context.focusSessionDataStore.edit { it[Keys.CLOCK_SCALE] = scale.coerceIn(0.6f, 1.6f) }
+    }
+
+    suspend fun saveClockFont(font: ClockFontPreset) {
+        context.focusSessionDataStore.edit { it[Keys.CLOCK_FONT] = font.name }
+    }
+
+    suspend fun saveClockColorArgb(colorArgb: Int) {
+        context.focusSessionDataStore.edit { it[Keys.CLOCK_COLOR] = colorArgb }
+    }
+
+    suspend fun saveVibrationEnabled(enabled: Boolean) {
+        context.focusSessionDataStore.edit { it[Keys.VIBRATION_ENABLED] = enabled }
     }
 
     suspend fun saveAudioPreset(preset: AudioScenePreset) {

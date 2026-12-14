@@ -29,6 +29,14 @@ enum class ClockStyle(val id: Int, val displayName: String) {
     ANALOG_CLOCK(10, "拟真时钟")
 }
 
+enum class ClockFontPreset(val displayName: String) {
+    DEFAULT("系统默认"),
+    MONOSPACE("等宽数字"),
+    SERIF("经典衬线"),
+    SANS_SERIF("现代无衬线"),
+    CURSIVE("手写艺术")
+}
+
 enum class AmbientWallpaper(val displayName: String, val isDynamic: Boolean) {
     AI_AURORA_CABIN("极光雪屋", false),
     AI_LOFI_STUDY("雨夜书房", false),
