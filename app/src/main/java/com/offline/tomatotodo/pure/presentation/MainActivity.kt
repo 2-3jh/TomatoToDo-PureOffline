@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,8 +97,19 @@ class MainActivity : ComponentActivity() {
         val container = (application as TomatoPureApp).container
         setContent {
             val themeColor by container.resourceManager.themeColorArgb.collectAsState()
-            TomatoPureTheme(primaryColor = Color(themeColor)) {
-                TomatoPureMainScreen(todoViewModel, container)
+            val darkMode by container.resourceManager.darkMode.collectAsState()
+            var showFocusScreen by rememberSaveable { mutableStateOf(false) }
+            TomatoPureTheme(
+                darkTheme = darkMode,
+                primaryColor = Color(themeColor),
+                statusBarColor = if (showFocusScreen) Color(0xFF0F2027) else Color(themeColor)
+            ) {
+                TomatoPureMainScreen(
+                    viewModel = todoViewModel,
+                    container = container,
+                    showFocusScreen = showFocusScreen,
+                    onShowFocusScreenChange = { showFocusScreen = it }
+                )
             }
         }
     }
@@ -116,8 +128,13 @@ private val CARD_BG_DRAWABLES = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TomatoPureMainScreen(viewModel: TodoViewModel, container: com.offline.tomatotodo.pure.AppContainer) {
-    var selectedTab by remember { mutableIntStateOf(0) }
+fun TomatoPureMainScreen(
+    viewModel: TodoViewModel,
+    container: com.offline.tomatotodo.pure.AppContainer,
+    showFocusScreen: Boolean,
+    onShowFocusScreenChange: (Boolean) -> Unit
+) {
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showAddTodoDialog by remember { mutableStateOf(false) }
     var editingTodo by remember { mutableStateOf<TodoItem?>(null) }
     var actionCandidate by remember { mutableStateOf<TodoItem?>(null) }
@@ -125,7 +142,6 @@ fun TomatoPureMainScreen(viewModel: TodoViewModel, container: com.offline.tomato
     var activeCollectionDetail by remember { mutableStateOf<TodoCollection?>(null) }
     var presetCollectionId by remember { mutableStateOf<com.offline.tomatotodo.pure.domain.model.CollectionId?>(null) }
     var deleteCandidate by remember { mutableStateOf<TodoItem?>(null) }
-    var showFocusScreen by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val todos by viewModel.inboxTodos.collectAsState()
@@ -136,7 +152,7 @@ fun TomatoPureMainScreen(viewModel: TodoViewModel, container: com.offline.tomato
     if (showFocusScreen) {
         FocusTimerScreen(
             controller = viewModel.timerController,
-            onMinimize = { showFocusScreen = false }
+            onMinimize = { onShowFocusScreenChange(false) }
         )
         return
     }
@@ -225,13 +241,13 @@ fun TomatoPureMainScreen(viewModel: TodoViewModel, container: com.offline.tomato
             when (selectedTab) {
                 0 -> TodoListTab(
                     todos = todos,
-                    onStartClick = { viewModel.startTodoFocus(it) { showFocusScreen = true } },
+                    onStartClick = { viewModel.startTodoFocus(it) { onShowFocusScreenChange(true) } },
                     onLongPress = { actionCandidate = it }
                 )
                 1 -> CollectionListTab(
                     collections = collections,
                     onOpenDetail = { activeCollectionDetail = it },
-                    onSerialStart = { viewModel.startCollectionSerial(it) { showFocusScreen = true } },
+                    onSerialStart = { viewModel.startCollectionSerial(it) { onShowFocusScreenChange(true) } },
                     onDelete = { viewModel.deleteCollection(it.id) }
                 )
                 2 -> StatsAndCheckInScreen(
@@ -254,7 +270,7 @@ fun TomatoPureMainScreen(viewModel: TodoViewModel, container: com.offline.tomato
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(bottom = 14.dp)
-                        .clickable { showFocusScreen = true }
+                        .clickable { onShowFocusScreenChange(true) }
                 ) {
                     Text(
                         text = "⏱ ${timerSnapshot.todoName.ifBlank { "专注中" }} · $timeStr（点击返回）",

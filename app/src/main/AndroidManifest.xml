@@ -26,6 +26,7 @@
         android:theme="@style/Theme.TomatoPure">
         <activity
             android:name=".presentation.MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:exported="true"
             android:launchMode="singleTop">
             <intent-filter>

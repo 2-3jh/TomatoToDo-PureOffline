@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -54,14 +55,19 @@ class LocalResourceAndBackupManager(
 
     private object Keys {
         val THEME_COLOR = intPreferencesKey("custom_theme_color_argb")
+        val DARK_MODE = booleanPreferencesKey("custom_dark_mode")
         val WALLPAPERS = stringSetPreferencesKey("imported_wallpapers")
         val AUDIOS = stringSetPreferencesKey("imported_audios")
         val FONTS = stringSetPreferencesKey("imported_fonts")
     }
 
     val themeColorArgb: StateFlow<Int> = app.resourceDataStore.data
-        .map { it[Keys.THEME_COLOR] ?: 0xFF4285F4.toInt() }
-        .stateIn(scope, SharingStarted.Eagerly, 0xFF4285F4.toInt())
+        .map { it[Keys.THEME_COLOR] ?: 0xFF4A90E2.toInt() }
+        .stateIn(scope, SharingStarted.Eagerly, 0xFF4A90E2.toInt())
+
+    val darkMode: StateFlow<Boolean> = app.resourceDataStore.data
+        .map { it[Keys.DARK_MODE] ?: false }
+        .stateIn(scope, SharingStarted.Eagerly, false)
 
     val importedWallpapers: StateFlow<List<ImportedResource>> = app.resourceDataStore.data
         .map { parseResourceSet(it[Keys.WALLPAPERS]) }
@@ -78,6 +84,12 @@ class LocalResourceAndBackupManager(
     fun setThemeColor(colorArgb: Int) {
         scope.launch {
             app.resourceDataStore.edit { it[Keys.THEME_COLOR] = colorArgb }
+        }
+    }
+
+    fun setDarkMode(enabled: Boolean) {
+        scope.launch {
+            app.resourceDataStore.edit { it[Keys.DARK_MODE] = enabled }
         }
     }
 

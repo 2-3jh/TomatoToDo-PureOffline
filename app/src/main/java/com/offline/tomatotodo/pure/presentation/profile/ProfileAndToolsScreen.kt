@@ -11,6 +11,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,6 +54,7 @@ import com.offline.tomatotodo.pure.AppContainer
 import com.offline.tomatotodo.pure.presentation.theme.PresetSwatchColors
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileAndToolsScreen(
     container: AppContainer,
@@ -65,6 +68,7 @@ fun ProfileAndToolsScreen(
     val installedApps by container.xuebaController.installedApps.collectAsState()
 
     val themeColorArgb by container.resourceManager.themeColorArgb.collectAsState()
+    val darkMode by container.resourceManager.darkMode.collectAsState()
     val importedWallpapers by container.resourceManager.importedWallpapers.collectAsState()
     val importedAudios by container.resourceManager.importedAudios.collectAsState()
     val importedFonts by container.resourceManager.importedFonts.collectAsState()
@@ -149,14 +153,33 @@ fun ProfileAndToolsScreen(
         contentPadding = PaddingValues(14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Theme Color Picker
+        // Theme Color Picker + Dark Mode Toggle
         item {
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text("本地主题配色", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PresetSwatchColors.take(6).forEach { color ->
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("本地主题配色", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(if (darkMode) "当前：深色外观" else "当前：浅色外观", fontSize = 12.sp, color = Color.Gray)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("深色模式", fontSize = 12.sp, color = Color.Gray)
+                            Spacer(Modifier.width(6.dp))
+                            Switch(
+                                checked = darkMode,
+                                onCheckedChange = { container.resourceManager.setDarkMode(it) }
+                            )
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        PresetSwatchColors.forEach { color ->
                             val argb = color.toArgb()
                             val selected = argb == themeColorArgb
                             Box(
@@ -166,7 +189,7 @@ fun ProfileAndToolsScreen(
                                     .background(color)
                                     .border(
                                         width = if (selected) 3.dp else 0.dp,
-                                        color = if (selected) Color.Black else Color.Transparent,
+                                        color = if (selected) Color.White else Color.Transparent,
                                         shape = CircleShape
                                     )
                                     .clickable { container.resourceManager.setThemeColor(argb) }
@@ -203,11 +226,14 @@ fun ProfileAndToolsScreen(
                             }
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
                         OutlinedButton(onClick = {
                             context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
                         }) {
-                            Text(if (hasUsage) "使用记录 ✓" else "授权使用记录", fontSize = 12.sp)
+                            Text(if (hasUsage) "使用记录 ✓" else "授权使用记录", fontSize = 12.sp, maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(onClick = {
                             context.startActivity(
@@ -217,13 +243,13 @@ fun ProfileAndToolsScreen(
                                 )
                             )
                         }) {
-                            Text(if (hasOverlay) "悬浮窗 ✓" else "授权悬浮窗", fontSize = 12.sp)
+                            Text(if (hasOverlay) "悬浮窗 ✓" else "授权悬浮窗", fontSize = 12.sp, maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(onClick = {
                             container.xuebaController.refreshInstalledApps()
                             showWhitelistDialog = true
                         }) {
-                            Text("白名单(${whitelist.size})", fontSize = 12.sp)
+                            Text("白名单 (${whitelist.size})", fontSize = 12.sp, maxLines = 1, softWrap = false)
                         }
                     }
                 }
