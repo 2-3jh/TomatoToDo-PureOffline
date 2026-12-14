@@ -69,6 +69,7 @@ class TodoAndFocusUseCaseTest {
 
     private class InMemoryFocusRecordRepository : FocusRecordRepository {
         val records = MutableStateFlow<List<FocusRecord>>(emptyList())
+        override fun observeAll(): Flow<List<FocusRecord>> = records
         override fun observeRecordsByEpochDay(epochDay: Long): Flow<List<FocusRecord>> =
             records.map { list -> list.filter { it.epochDay == epochDay } }
 
