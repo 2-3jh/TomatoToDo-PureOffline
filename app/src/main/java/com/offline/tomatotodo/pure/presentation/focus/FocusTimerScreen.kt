@@ -100,6 +100,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -170,10 +171,11 @@ fun FocusTimerScreen(
         }
         imported ?: when (clockFontPreset) {
             ClockFontPreset.DEFAULT -> null
-            ClockFontPreset.MONOSPACE -> FontFamily.Monospace
-            ClockFontPreset.SERIF -> FontFamily.Serif
-            ClockFontPreset.SANS_SERIF -> FontFamily.SansSerif
-            ClockFontPreset.CURSIVE -> FontFamily.Cursive
+            ClockFontPreset.DIGI -> FontFamily(Font(R.font.digi))
+            ClockFontPreset.ITIM -> FontFamily(Font(R.font.itim_regular))
+            ClockFontPreset.NUNITO -> FontFamily(Font(R.font.nunito_bold))
+            ClockFontPreset.PTM -> FontFamily(Font(R.font.ptm55ft))
+            ClockFontPreset.ROBOTO -> FontFamily(Font(R.font.roboto_bold))
         }
     }
     val clockAccentColor = Color(clockColorArgb)
@@ -1052,33 +1054,21 @@ private fun AudioMixerSheetContent(
 @Composable
 private fun AmbientWallpaperBackground(wallpaper: AmbientWallpaper, isLandscape: Boolean = false) {
     when (wallpaper) {
-        AmbientWallpaper.AI_AURORA_CABIN -> StaticWallpaperImage(R.drawable.bg_aurora_cabin)
-        AmbientWallpaper.AI_LOFI_STUDY -> StaticWallpaperImage(R.drawable.bg_lofi_rain_study)
-        AmbientWallpaper.AI_ZEN_BAMBOO -> StaticWallpaperImage(R.drawable.bg_zen_bamboo)
+        AmbientWallpaper.AI_AURORA_CABIN -> StaticWallpaperImage(
+            if (isLandscape) R.drawable.bg_aurora_cabin else R.drawable.bg_aurora_cabin_port
+        )
+        AmbientWallpaper.AI_LOFI_STUDY -> StaticWallpaperImage(
+            if (isLandscape) R.drawable.bg_lofi_rain_study else R.drawable.bg_lofi_rain_study_port
+        )
+        AmbientWallpaper.AI_ZEN_BAMBOO -> StaticWallpaperImage(
+            if (isLandscape) R.drawable.bg_zen_bamboo else R.drawable.bg_zen_bamboo_port
+        )
         AmbientWallpaper.AI_TWILIGHT_OCEAN -> StaticWallpaperImage(
             if (isLandscape) R.drawable.bg_twilight_ocean else R.drawable.bg_twilight_ocean_port
         )
-        AmbientWallpaper.SEASON_SPRING -> StaticWallpaperImage(R.drawable.pic_season_1)
-        AmbientWallpaper.SEASON_SUMMER -> StaticWallpaperImage(R.drawable.pic_season_2)
-        AmbientWallpaper.SEASON_AUTUMN -> StaticWallpaperImage(R.drawable.pic_season_3)
-        AmbientWallpaper.SEASON_WINTER -> StaticWallpaperImage(R.drawable.pic_season_4)
-        AmbientWallpaper.ANIME_NIGHT -> StaticWallpaperImage(R.drawable.pic_manhua_7)
-        AmbientWallpaper.MINIMAL_ART -> StaticWallpaperImage(R.drawable.pic_simple_5)
         AmbientWallpaper.FLOW_AURORA -> AnimatedAuroraBackground()
         AmbientWallpaper.COSMOS_STARFIELD -> AnimatedCosmosBackground()
         AmbientWallpaper.GINKGO_SKY -> AnimatedGinkgoBackground()
-        AmbientWallpaper.CARD_1 -> StaticWallpaperImage(R.drawable.new_card_bg_1)
-        AmbientWallpaper.CARD_2 -> StaticWallpaperImage(R.drawable.new_card_bg_2)
-        AmbientWallpaper.CARD_3 -> StaticWallpaperImage(R.drawable.new_card_bg_3)
-        AmbientWallpaper.CARD_4 -> StaticWallpaperImage(R.drawable.new_card_bg_4)
-        AmbientWallpaper.CARD_5 -> StaticWallpaperImage(R.drawable.new_card_bg_5)
-        AmbientWallpaper.CARD_6 -> StaticWallpaperImage(R.drawable.new_card_bg_6)
-        AmbientWallpaper.CARD_7 -> StaticWallpaperImage(R.drawable.new_card_bg_7)
-        AmbientWallpaper.SEASON_1 -> StaticWallpaperImage(R.drawable.season_card_card1)
-        AmbientWallpaper.SEASON_2 -> StaticWallpaperImage(R.drawable.season_card_card2)
-        AmbientWallpaper.SEASON_3 -> StaticWallpaperImage(R.drawable.season_card_card3)
-        AmbientWallpaper.SEASON_4 -> StaticWallpaperImage(R.drawable.season_card_card4)
-        AmbientWallpaper.SEASON_5 -> StaticWallpaperImage(R.drawable.season_card_card5)
     }
 }
 

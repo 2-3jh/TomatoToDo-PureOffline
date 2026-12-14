@@ -207,13 +207,10 @@ fun ProfileAndToolsScreen(
         item {
             val presets = listOf(
                 null to "纯色默认",
-                "res:twilight_port" to "暮色灯塔",
-                "res:spring" to "春日樱林",
-                "res:summer" to "盛夏海风",
-                "res:autumn" to "秋枫晚照",
-                "res:winter" to "冬雪静谧",
-                "res:anime" to "漫画星空",
-                "res:minimal" to "极简留白"
+                "res:aurora_port" to "极光雪屋",
+                "res:rain_port" to "雨夜书房",
+                "res:bamboo_port" to "晨雾竹林",
+                "res:twilight_port" to "暮色灯塔"
             )
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -299,13 +296,10 @@ fun ProfileAndToolsScreen(
         item {
             val presets = listOf(
                 null to "纯色默认",
-                "res:twilight_port" to "暮色灯塔",
-                "res:spring" to "春日樱林",
-                "res:summer" to "盛夏海风",
-                "res:autumn" to "秋枫晚照",
-                "res:winter" to "冬雪静谧",
-                "res:anime" to "漫画星空",
-                "res:minimal" to "极简留白"
+                "res:aurora_port" to "极光雪屋",
+                "res:rain_port" to "雨夜书房",
+                "res:bamboo_port" to "晨雾竹林",
+                "res:twilight_port" to "暮色灯塔"
             )
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -369,13 +363,10 @@ fun ProfileAndToolsScreen(
         item {
             val presets = listOf(
                 null to "纯色默认",
-                "res:twilight_port" to "暮色灯塔",
-                "res:spring" to "春日樱林",
-                "res:summer" to "盛夏海风",
-                "res:autumn" to "秋枫晚照",
-                "res:winter" to "冬雪静谧",
-                "res:anime" to "漫画星空",
-                "res:minimal" to "极简留白"
+                "res:aurora_port" to "极光雪屋",
+                "res:rain_port" to "雨夜书房",
+                "res:bamboo_port" to "晨雾竹林",
+                "res:twilight_port" to "暮色灯塔"
             )
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -434,13 +425,10 @@ fun ProfileAndToolsScreen(
         item {
             val presets = listOf(
                 null to "纯色默认",
-                "res:twilight_port" to "暮色灯塔",
-                "res:spring" to "春日樱林",
-                "res:summer" to "盛夏海风",
-                "res:autumn" to "秋枫晚照",
-                "res:winter" to "冬雪静谧",
-                "res:anime" to "漫画星空",
-                "res:minimal" to "极简留白"
+                "res:aurora_port" to "极光雪屋",
+                "res:rain_port" to "雨夜书房",
+                "res:bamboo_port" to "晨雾竹林",
+                "res:twilight_port" to "暮色灯塔"
             )
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

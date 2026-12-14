@@ -188,13 +188,10 @@ fun TomatoPureMainScreen(
                 }
             } else {
                 val resId = when (spec) {
+                    "res:aurora_port" -> R.drawable.bg_aurora_cabin_port
+                    "res:rain_port" -> R.drawable.bg_lofi_rain_study_port
+                    "res:bamboo_port" -> R.drawable.bg_zen_bamboo_port
                     "res:twilight_port" -> R.drawable.bg_twilight_ocean_port
-                    "res:spring" -> R.drawable.pic_season_1
-                    "res:summer" -> R.drawable.pic_season_2
-                    "res:autumn" -> R.drawable.pic_season_3
-                    "res:winter" -> R.drawable.pic_season_4
-                    "res:anime" -> R.drawable.pic_manhua_7
-                    "res:minimal" -> R.drawable.pic_simple_5
                     else -> R.drawable.bg_twilight_ocean_port
                 }
                 Image(

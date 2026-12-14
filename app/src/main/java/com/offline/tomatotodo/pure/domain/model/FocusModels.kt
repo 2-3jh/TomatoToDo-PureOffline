@@ -31,10 +31,11 @@ enum class ClockStyle(val id: Int, val displayName: String) {
 
 enum class ClockFontPreset(val displayName: String) {
     DEFAULT("系统默认"),
-    MONOSPACE("等宽数字"),
-    SERIF("经典衬线"),
-    SANS_SERIF("现代无衬线"),
-    CURSIVE("手写艺术")
+    DIGI("液晶数码管"),
+    ITIM("手写圆润"),
+    NUNITO("现代粗圆"),
+    PTM("极简等宽"),
+    ROBOTO("经典几何")
 }
 
 enum class AmbientWallpaper(val displayName: String, val isDynamic: Boolean) {
@@ -42,27 +43,9 @@ enum class AmbientWallpaper(val displayName: String, val isDynamic: Boolean) {
     AI_LOFI_STUDY("雨夜书房", false),
     AI_ZEN_BAMBOO("晨雾竹林", false),
     AI_TWILIGHT_OCEAN("暮色灯塔", false),
-    SEASON_SPRING("春日樱林", false),
-    SEASON_SUMMER("盛夏海风", false),
-    SEASON_AUTUMN("秋枫晚照", false),
-    SEASON_WINTER("冬雪静谧", false),
-    ANIME_NIGHT("漫画星空", false),
-    MINIMAL_ART("极简留白", false),
     FLOW_AURORA("极光流光", true),
     COSMOS_STARFIELD("深空星云", true),
-    GINKGO_SKY("暖阳秋叶", true),
-    CARD_1("晨曦云海", false),
-    CARD_2("静谧山湖", false),
-    CARD_3("暮色森林", false),
-    CARD_4("星空剪影", false),
-    CARD_5("海风微澜", false),
-    CARD_6("暮色山岚", false),
-    CARD_7("林间雾霭", false),
-    SEASON_1("季卡·初晴", false),
-    SEASON_2("季卡·夏夜", false),
-    SEASON_3("季卡·秋枫", false),
-    SEASON_4("季卡·雪霁", false),
-    SEASON_5("季卡·星河", false)
+    GINKGO_SKY("暖阳秋叶", true)
 }
 
 enum class AudioCategory(val title: String) {
