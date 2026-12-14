@@ -1,0 +1,134 @@
+package com.offline.tomatotodo.pure.presentation.todo
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.offline.tomatotodo.pure.AppContainer
+import com.offline.tomatotodo.pure.domain.model.CollectionId
+import com.offline.tomatotodo.pure.domain.model.TimingMode
+import com.offline.tomatotodo.pure.domain.model.TodoCollection
+import com.offline.tomatotodo.pure.domain.model.TodoId
+import com.offline.tomatotodo.pure.domain.model.TodoItem
+import com.offline.tomatotodo.pure.domain.model.TodoKind
+import com.offline.tomatotodo.pure.domain.model.TodoName
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class TodoViewModel(private val container: AppContainer) : ViewModel() {
+
+    val inboxTodos: StateFlow<List<TodoItem>> = container.todoRepository
+        .observeInboxTodos()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val collections: StateFlow<List<TodoCollection>> = container.collectionRepository
+        .observeCollections()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _errorMessage = MutableStateFlow<String?>(null)
+    val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            container.rolloverMidnightUseCase()
+            seedDefaultTutorialsIfEmpty()
+        }
+    }
+
+    private suspend fun seedDefaultTutorialsIfEmpty() {
+        if (container.todoRepository.getAllTodos().isNotEmpty()) return
+        val defaults = listOf(
+            Triple("点击右侧「开始」体验专注计时", TimingMode.Countdown(25), 0),
+            Triple("点击右上角 + 添加目标或养习惯", TimingMode.Countdown(15), 1),
+            Triple("长按卡片可编辑或删除待办", TimingMode.CountUp, 2)
+        )
+        defaults.forEach { (name, mode, bgIdx) ->
+            container.createTodoUseCase(
+                rawName = name,
+                timingMode = mode,
+                kind = TodoKind.Normal,
+                cardBgResIndex = bgIdx
+            )
+        }
+    }
+
+    fun createTodo(
+        rawName: String,
+        timingMode: TimingMode,
+        kind: TodoKind,
+        hideNextDayAfterComplete: Boolean,
+        collectionId: CollectionId? = null,
+        onSuccess: () -> Unit
+    ) {
+        viewModelScope.launch {
+            val idx = (inboxTodos.value.size) % 8
+            val result = container.createTodoUseCase(
+                rawName = rawName,
+                timingMode = timingMode,
+                kind = kind,
+                collectionId = collectionId,
+                hideNextDayAfterComplete = hideNextDayAfterComplete,
+                cardBgResIndex = idx
+            )
+            result.onSuccess { onSuccess() }
+                .onFailure { _errorMessage.value = it.message ?: "创建失败" }
+        }
+    }
+
+    fun createCollection(rawName: String, colorArgb: Int, serialExecution: Boolean, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            val validName = TodoName.create(rawName).getOrElse {
+                _errorMessage.value = it.message
+                return@launch
+            }
+            if (container.collectionRepository.existsByName(validName.value)) {
+                _errorMessage.value = "已存在同名待办集「${validName.value}」"
+                return@launch
+            }
+            container.collectionRepository.save(
+                TodoCollection(
+                    name = validName,
+                    colorArgb = colorArgb,
+                    serialExecution = serialExecution
+                )
+            )
+            onSuccess()
+        }
+    }
+
+    fun completeInstantTodo(item: TodoItem) {
+        viewModelScope.launch {
+            val now = container.clockProvider.nowMillis()
+            val durationMs = when (val mode = item.timingMode) {
+                is TimingMode.Countdown -> mode.minutes * 60_000L
+                TimingMode.CountUp -> 25 * 60_000L
+                TimingMode.NoTimer -> 0L
+            }
+            container.completeFocusUseCase(
+                todoId = item.id,
+                startedAtMillis = now - durationMs,
+                endedAtMillis = now
+            )
+        }
+    }
+
+    fun deleteTodo(id: TodoId) {
+        viewModelScope.launch { container.todoRepository.delete(id) }
+    }
+
+    fun deleteCollection(id: CollectionId) {
+        viewModelScope.launch { container.collectionRepository.delete(id) }
+    }
+
+    fun clearError() {
+        _errorMessage.value = null
+    }
+
+    class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = TodoViewModel(container) as T
+    }
+}
