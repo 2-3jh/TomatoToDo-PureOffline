@@ -211,7 +211,7 @@ private fun MechanicalFlipCard(value: String) {
             flipAngle.snapTo(0f)
             flipAngle.animateTo(
                 targetValue = 180f,
-                animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
             )
             previousValue = value
         }

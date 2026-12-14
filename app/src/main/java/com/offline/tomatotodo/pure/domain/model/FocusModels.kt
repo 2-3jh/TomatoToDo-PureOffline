@@ -30,6 +30,10 @@ enum class ClockStyle(val id: Int, val displayName: String) {
 }
 
 enum class AmbientWallpaper(val displayName: String, val isDynamic: Boolean) {
+    AI_AURORA_CABIN("极光雪屋", false),
+    AI_LOFI_STUDY("雨夜书房", false),
+    AI_ZEN_BAMBOO("晨雾竹林", false),
+    AI_TWILIGHT_OCEAN("暮色灯塔", false),
     SEASON_SPRING("春日樱林", false),
     SEASON_SUMMER("盛夏海风", false),
     SEASON_AUTUMN("秋枫晚照", false),
