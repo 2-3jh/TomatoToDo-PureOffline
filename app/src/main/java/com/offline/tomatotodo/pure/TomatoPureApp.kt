@@ -1,22 +1,27 @@
 package com.offline.tomatotodo.pure
 
 import android.app.Application
+import androidx.room.Room
 import com.offline.tomatotodo.pure.application.focus.CompleteFocusUseCase
 import com.offline.tomatotodo.pure.application.todo.CreateTodoUseCase
 import com.offline.tomatotodo.pure.application.todo.RolloverMidnightUseCase
 import com.offline.tomatotodo.pure.domain.port.ClockProvider
 import com.offline.tomatotodo.pure.infrastructure.audio.MultiTrackAudioMixer
+import com.offline.tomatotodo.pure.infrastructure.persistence.AppDatabase
 import com.offline.tomatotodo.pure.infrastructure.persistence.DataStoreRolloverStore
 import com.offline.tomatotodo.pure.infrastructure.persistence.RoomCollectionRepository
 import com.offline.tomatotodo.pure.infrastructure.persistence.RoomFocusRecordRepository
 import com.offline.tomatotodo.pure.infrastructure.persistence.RoomTodoRepository
 import com.offline.tomatotodo.pure.infrastructure.persistence.SystemClockProvider
-import com.offline.tomatotodo.pure.infrastructure.persistence.TomatoDatabase
 import com.offline.tomatotodo.pure.infrastructure.timer.DataStoreActiveSessionStore
 import com.offline.tomatotodo.pure.infrastructure.timer.FocusTimerController
 
 class AppContainer(app: Application) {
-    val database: TomatoDatabase = TomatoDatabase.build(app)
+    val database: AppDatabase = Room.databaseBuilder(
+        app,
+        AppDatabase::class.java,
+        "tomato_pure.db"
+    ).build()
     val clockProvider: ClockProvider = SystemClockProvider()
 
     val todoRepository = RoomTodoRepository(database.todoDao())
