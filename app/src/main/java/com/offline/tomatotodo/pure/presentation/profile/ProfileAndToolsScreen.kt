@@ -208,7 +208,6 @@ fun ProfileAndToolsScreen(
             val presets = listOf(
                 null to "纯色默认",
                 "res:aurora_port" to "极光雪屋",
-                "res:rain_port" to "雨夜书房",
                 "res:bamboo_port" to "晨雾竹林",
                 "res:twilight_port" to "暮色灯塔"
             )
@@ -292,39 +291,6 @@ fun ProfileAndToolsScreen(
             }
         }
 
-        // Main Screen Background Wallpaper
-        item {
-            val presets = listOf(
-                null to "纯色默认",
-                "res:aurora_port" to "极光雪屋",
-                "res:rain_port" to "雨夜书房",
-                "res:bamboo_port" to "晨雾竹林",
-                "res:twilight_port" to "暮色灯塔"
-            )
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("主界面背景壁纸", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(presets) { (spec, label) ->
-                            FilterChip(
-                                selected = mainBgSpec == spec,
-                                onClick = { container.resourceManager.setMainBackgroundSpec(spec) },
-                                label = { Text(label) }
-                            )
-                        }
-                        items(importedWallpapers) { wp ->
-                            val spec = "file:${wp.path}"
-                            FilterChip(
-                                selected = mainBgSpec == spec,
-                                onClick = { container.resourceManager.setMainBackgroundSpec(spec) },
-                                label = { Text("🖼 ${wp.name}") }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
         // Local Resource Hub (SAF)
         item {
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -359,39 +325,6 @@ fun ProfileAndToolsScreen(
             }
         }
 
-        // Main Screen Background Wallpaper
-        item {
-            val presets = listOf(
-                null to "纯色默认",
-                "res:aurora_port" to "极光雪屋",
-                "res:rain_port" to "雨夜书房",
-                "res:bamboo_port" to "晨雾竹林",
-                "res:twilight_port" to "暮色灯塔"
-            )
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("主界面背景壁纸", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(presets) { (spec, label) ->
-                            FilterChip(
-                                selected = mainBgSpec == spec,
-                                onClick = { container.resourceManager.setMainBackgroundSpec(spec) },
-                                label = { Text(label) }
-                            )
-                        }
-                        items(importedWallpapers) { wp ->
-                            val spec = "file:${wp.path}"
-                            FilterChip(
-                                selected = mainBgSpec == spec,
-                                onClick = { container.resourceManager.setMainBackgroundSpec(spec) },
-                                label = { Text("🖼 ${wp.name}") }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
         // Backup & Export (.tdbak / CSV / Markdown)
         item {
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -421,38 +354,6 @@ fun ProfileAndToolsScreen(
             }
         }
 
-        // Main Screen Background Wallpaper
-        item {
-            val presets = listOf(
-                null to "纯色默认",
-                "res:aurora_port" to "极光雪屋",
-                "res:rain_port" to "雨夜书房",
-                "res:bamboo_port" to "晨雾竹林",
-                "res:twilight_port" to "暮色灯塔"
-            )
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("主界面背景壁纸", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(presets) { (spec, label) ->
-                            FilterChip(
-                                selected = mainBgSpec == spec,
-                                onClick = { container.resourceManager.setMainBackgroundSpec(spec) },
-                                label = { Text(label) }
-                            )
-                        }
-                        items(importedWallpapers) { wp ->
-                            val spec = "file:${wp.path}"
-                            FilterChip(
-                                selected = mainBgSpec == spec,
-                                onClick = { container.resourceManager.setMainBackgroundSpec(spec) },
-                                label = { Text("🖼 ${wp.name}") }
-                            )
-                        }
-                    }
-                }
-            }
-        }
     }
 
     if (showWhitelistDialog) {

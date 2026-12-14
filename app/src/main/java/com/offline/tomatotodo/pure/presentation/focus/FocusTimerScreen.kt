@@ -66,6 +66,7 @@ import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -78,6 +79,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -104,6 +106,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offline.tomatotodo.pure.R
@@ -524,7 +527,12 @@ fun FocusTimerScreen(
     }
 
     if (showAudioSheet) {
-        ModalBottomSheet(onDismissRequest = { showAudioSheet = false }) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showAudioSheet = false },
+            sheetState = sheetState,
+            sheetMaxWidth = if (currentlyLandscape) Dp.Unspecified else BottomSheetDefaults.SheetMaxWidth
+        ) {
             AudioMixerSheetContent(
                 activeChannels = activeChannels,
                 presets = audioPresets,
@@ -566,120 +574,152 @@ fun FocusTimerScreen(
     }
 
     if (showStyleSheet) {
-        ModalBottomSheet(onDismissRequest = { showStyleSheet = false }) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("时钟大小：${String.format("%.1fx", clockScale)}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    TextButton(onClick = { controller.selectClockScale(1.0f) }) { Text("重置 1.0x") }
-                }
-                Slider(
-                    value = clockScale,
-                    onValueChange = { controller.selectClockScale(it) },
-                    valueRange = 0.6f..1.6f
-                )
-                Spacer(Modifier.height(8.dp))
-                Text("时钟颜色", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Spacer(Modifier.height(8.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(CLOCK_COLOR_SWATCHES) { argb ->
-                        val selected = argb == clockColorArgb
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(Color(argb))
-                                .border(
-                                    width = if (selected) 3.dp else 1.dp,
-                                    color = if (selected) Color(0xFF4285F4) else Color.Gray.copy(alpha = 0.4f),
-                                    shape = CircleShape
-                                )
-                                .clickable { controller.selectClockColorArgb(argb) }
-                        )
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showStyleSheet = false },
+            sheetState = sheetState,
+            sheetMaxWidth = if (currentlyLandscape) Dp.Unspecified else BottomSheetDefaults.SheetMaxWidth
+        ) {
+            val controlsBlock: @Composable () -> Unit = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("时钟大小：${String.format("%.1fx", clockScale)}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        TextButton(onClick = { controller.selectClockScale(1.0f) }) { Text("重置 1.0x") }
                     }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("时钟字体", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Spacer(Modifier.height(6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(ClockFontPreset.entries) { fontPreset ->
-                        val selected = selectedCustomFontPath == null && clockFontPreset == fontPreset
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                resourceManager?.setSelectedCustomFontPath(null)
-                                controller.selectClockFontPreset(fontPreset)
-                            },
-                            label = { Text(fontPreset.displayName) }
-                        )
-                    }
-                    items(importedFonts) { fontRes ->
-                        FilterChip(
-                            selected = selectedCustomFontPath == fontRes.path,
-                            onClick = { resourceManager?.setSelectedCustomFontPath(fontRes.path) },
-                            label = { Text("自定义: ${fontRes.name}") }
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("触觉与完成震动", fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                        Text("按键反馈与计时结束时震动提醒", fontSize = 12.sp, color = Color.Gray)
-                    }
-                    Switch(
-                        checked = vibrationEnabled,
-                        onCheckedChange = { controller.setVibrationEnabled(it) }
+                    Slider(
+                        value = clockScale,
+                        onValueChange = { controller.selectClockScale(it) },
+                        valueRange = 0.6f..1.6f
                     )
-                }
-                Spacer(Modifier.height(10.dp))
-                Text("选择时钟样式（11 款，也支持双指捏合缩放）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Spacer(Modifier.height(10.dp))
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.height(220.dp)
-                ) {
-                    items(ClockStyle.entries) { style ->
-                        val selected = style == clockStyle
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (selected) Color(0xFF4285F4) else Color(0xFFF1F3F4),
-                            modifier = Modifier.clickable {
-                                controller.selectClockStyle(style)
-                                showStyleSheet = false
-                            }
-                        ) {
-                            Text(
-                                text = style.displayName,
-                                color = if (selected) Color.White else Color.Black,
-                                fontSize = 13.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                    Text("时钟颜色", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(CLOCK_COLOR_SWATCHES) { argb ->
+                            val selected = argb == clockColorArgb
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(
+                                        width = if (selected) 3.dp else 1.dp,
+                                        color = if (selected) Color(0xFF4285F4) else Color.Gray.copy(alpha = 0.4f),
+                                        shape = CircleShape
+                                    )
+                                    .clickable { controller.selectClockColorArgb(argb) }
                             )
                         }
                     }
+                    Text("时钟字体", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(ClockFontPreset.entries) { fontPreset ->
+                            val selected = selectedCustomFontPath == null && clockFontPreset == fontPreset
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    resourceManager?.setSelectedCustomFontPath(null)
+                                    controller.selectClockFontPreset(fontPreset)
+                                },
+                                label = { Text(fontPreset.displayName) }
+                            )
+                        }
+                        items(importedFonts) { fontRes ->
+                            FilterChip(
+                                selected = selectedCustomFontPath == fontRes.path,
+                                onClick = { resourceManager?.setSelectedCustomFontPath(fontRes.path) },
+                                label = { Text("自定义: ${fontRes.name}") }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("触觉与完成震动", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Text("按键反馈与计时结束时震动提醒", fontSize = 12.sp, color = Color.Gray)
+                        }
+                        Switch(
+                            checked = vibrationEnabled,
+                            onCheckedChange = { controller.setVibrationEnabled(it) }
+                        )
+                    }
                 }
-                Spacer(Modifier.height(16.dp))
+            }
+
+            val styleGridBlock: @Composable (Modifier) -> Unit = { gridMod ->
+                Column(modifier = gridMod) {
+                    Text("选择时钟样式（11 款，支持双指捏合缩放）", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Spacer(Modifier.height(8.dp))
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(3),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.height(if (currentlyLandscape) 200.dp else 210.dp)
+                    ) {
+                        items(ClockStyle.entries) { style ->
+                            val selected = style == clockStyle
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = if (selected) Color(0xFF4285F4) else Color(0xFFF1F3F4),
+                                modifier = Modifier.clickable {
+                                    controller.selectClockStyle(style)
+                                    showStyleSheet = false
+                                }
+                            ) {
+                                Text(
+                                    text = style.displayName,
+                                    color = if (selected) Color.White else Color.Black,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (currentlyLandscape) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .safeDrawingPadding()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    Box(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        controlsBlock()
+                    }
+                    styleGridBlock(Modifier.weight(1f))
+                }
+            } else {
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {
+                    controlsBlock()
+                    Spacer(Modifier.height(12.dp))
+                    styleGridBlock(Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
     }
 
     if (showWallpaperSheet) {
-        ModalBottomSheet(onDismissRequest = { showWallpaperSheet = false }) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showWallpaperSheet = false },
+            sheetState = sheetState,
+            sheetMaxWidth = if (currentlyLandscape) Dp.Unspecified else BottomSheetDefaults.SheetMaxWidth
+        ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("选择氛围壁纸", fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 Spacer(Modifier.height(12.dp))
@@ -1056,9 +1096,6 @@ private fun AmbientWallpaperBackground(wallpaper: AmbientWallpaper, isLandscape:
     when (wallpaper) {
         AmbientWallpaper.AI_AURORA_CABIN -> StaticWallpaperImage(
             if (isLandscape) R.drawable.bg_aurora_cabin else R.drawable.bg_aurora_cabin_port
-        )
-        AmbientWallpaper.AI_LOFI_STUDY -> StaticWallpaperImage(
-            if (isLandscape) R.drawable.bg_lofi_rain_study else R.drawable.bg_lofi_rain_study_port
         )
         AmbientWallpaper.AI_ZEN_BAMBOO -> StaticWallpaperImage(
             if (isLandscape) R.drawable.bg_zen_bamboo else R.drawable.bg_zen_bamboo_port

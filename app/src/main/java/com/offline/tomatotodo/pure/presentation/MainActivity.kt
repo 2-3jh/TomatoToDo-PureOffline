@@ -189,7 +189,6 @@ fun TomatoPureMainScreen(
             } else {
                 val resId = when (spec) {
                     "res:aurora_port" -> R.drawable.bg_aurora_cabin_port
-                    "res:rain_port" -> R.drawable.bg_lofi_rain_study_port
                     "res:bamboo_port" -> R.drawable.bg_zen_bamboo_port
                     "res:twilight_port" -> R.drawable.bg_twilight_ocean_port
                     else -> R.drawable.bg_twilight_ocean_port
