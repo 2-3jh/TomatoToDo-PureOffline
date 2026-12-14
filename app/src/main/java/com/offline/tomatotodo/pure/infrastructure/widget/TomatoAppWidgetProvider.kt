@@ -8,6 +8,7 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.offline.tomatotodo.pure.R
 import com.offline.tomatotodo.pure.TomatoPureApp
+import com.offline.tomatotodo.pure.application.stats.FutureEventCalculator
 import com.offline.tomatotodo.pure.presentation.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,14 +33,12 @@ class TomatoAppWidgetProvider : AppWidgetProvider() {
                 val todayRecords = app.container.focusRecordRepository.observeRecordsByEpochDay(today).first()
                 val todayMins = todayRecords.filter { !it.abandoned }.sumOf { it.durationMinutes }
                 val events = app.container.futureEventRepository.observeAll().first()
-                val nearest = events.minByOrNull { kotlin.math.abs(it.targetEpochDay - today) }
+                val nearest = events.minByOrNull {
+                    kotlin.math.abs(FutureEventCalculator.nextOccurrenceEpochDay(it, today) - today)
+                }
                 val eventText = if (nearest != null) {
-                    val diff = nearest.targetEpochDay - today
-                    when {
-                        diff > 0 -> "${nearest.title} · 还有 $diff 天"
-                        diff == 0L -> "${nearest.title} · 就是今天"
-                        else -> "${nearest.title} · 已过 ${-diff} 天"
-                    }
+                    val (badge, _) = FutureEventCalculator.formatCountdownBadge(nearest, today)
+                    "${nearest.title} · $badge"
                 } else {
                     "点击打开番茄钟开始专注"
                 }

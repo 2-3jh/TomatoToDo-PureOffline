@@ -32,14 +32,19 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -64,9 +69,11 @@ import androidx.compose.ui.unit.sp
 import com.offline.tomatotodo.pure.application.stats.AchievementBadge
 import com.offline.tomatotodo.pure.application.stats.DailyTrendPoint
 import com.offline.tomatotodo.pure.application.stats.FocusStatsCalculator
+import com.offline.tomatotodo.pure.application.stats.FutureEventCalculator
 import com.offline.tomatotodo.pure.application.stats.PieSlice
 import com.offline.tomatotodo.pure.application.stats.StatsPeriod
 import com.offline.tomatotodo.pure.domain.model.FutureEvent
+import com.offline.tomatotodo.pure.domain.model.FutureRepeatCycle
 import com.offline.tomatotodo.pure.infrastructure.export.LocalCheckInPosterGenerator
 import com.offline.tomatotodo.pure.infrastructure.importexport.LocalResourceAndBackupManager
 import com.offline.tomatotodo.pure.presentation.theme.PresetSwatchColors
@@ -317,9 +324,10 @@ fun StatsAndCheckInScreen(
 
     if (showAddEventDialog) {
         AddFutureEventDialog(
+            todayEpochDay = todayEpochDay,
             onDismiss = { showAddEventDialog = false },
-            onConfirm = { title, daysOffset, colorArgb ->
-                viewModel.createFutureEvent(title, todayEpochDay + daysOffset, colorArgb) {
+            onConfirm = { title, targetEpochDay, colorArgb, repeatCycle ->
+                viewModel.createFutureEvent(title, targetEpochDay, colorArgb, repeatCycle) {
                     showAddEventDialog = false
                 }
             }
@@ -486,11 +494,8 @@ private fun FutureEventRow(
     todayEpochDay: Long,
     onDelete: () -> Unit
 ) {
-    val diff = event.targetEpochDay - todayEpochDay
-    val badge = when {
-        diff > 0 -> "还有 $diff 天"
-        diff == 0L -> "就是今天"
-        else -> "已过 ${-diff} 天"
+    val (badge, dateStr) = remember(event, todayEpochDay) {
+        FutureEventCalculator.formatCountdownBadge(event, todayEpochDay)
     }
     Surface(
         shape = RoundedCornerShape(12.dp),
@@ -504,9 +509,10 @@ private fun FutureEventRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column {
-                Text(event.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-                Text(badge, fontSize = 13.sp, color = Color(event.colorArgb), fontWeight = FontWeight.Bold)
+            Column(modifier = Modifier.weight(1f)) {
+                val cycleLabel = if (event.repeatCycle == FutureRepeatCycle.NONE) "" else " · ${event.repeatCycle.displayName}"
+                Text("${event.title}$cycleLabel", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                Text("$badge · $dateStr", fontSize = 13.sp, color = Color(event.colorArgb), fontWeight = FontWeight.Bold)
             }
             IconButton(onClick = onDelete) {
                 Icon(Icons.Default.Delete, contentDescription = "删除", tint = Color.Gray)
@@ -515,14 +521,18 @@ private fun FutureEventRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AddFutureEventDialog(
+    todayEpochDay: Long,
     onDismiss: () -> Unit,
-    onConfirm: (String, Long, Int) -> Unit
+    onConfirm: (String, Long, Int, FutureRepeatCycle) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
-    var daysStr by remember { mutableStateOf("30") }
+    var targetEpochDay by remember { mutableStateOf(todayEpochDay + 30L) }
+    var repeatCycle by remember { mutableStateOf(FutureRepeatCycle.NONE) }
     var selectedColor by remember { mutableStateOf(PresetSwatchColors.first()) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -532,15 +542,29 @@ private fun AddFutureEventDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("事件名称（如：期末考试）") },
-                    singleLine = true
+                    label = { Text("事件名称（如：期末考试 / 纪念日）") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
-                OutlinedTextField(
-                    value = daysStr,
-                    onValueChange = { daysStr = it.filter { ch -> ch.isDigit() } },
-                    label = { Text("距离今天的天数（如 30）") },
-                    singleLine = true
-                )
+                OutlinedButton(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("目标日期：${FutureEventCalculator.formatEpochDay(targetEpochDay)}（点击选择）")
+                }
+                Text("重复周期", fontSize = 12.sp, color = Color.Gray)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FutureRepeatCycle.entries.forEach { cycle ->
+                        FilterChip(
+                            selected = repeatCycle == cycle,
+                            onClick = { repeatCycle = cycle },
+                            label = { Text(cycle.displayName) }
+                        )
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PresetSwatchColors.take(5).forEach { color ->
                         Box(
@@ -557,9 +581,8 @@ private fun AddFutureEventDialog(
         confirmButton = {
             TextButton(onClick = {
                 val clean = title.trim()
-                val days = daysStr.toLongOrNull() ?: 30L
                 if (clean.isNotEmpty()) {
-                    onConfirm(clean, days, selectedColor.toArgb())
+                    onConfirm(clean, targetEpochDay, selectedColor.toArgb(), repeatCycle)
                 }
             }) { Text("创建") }
         },
@@ -567,6 +590,28 @@ private fun AddFutureEventDialog(
             TextButton(onClick = onDismiss) { Text("取消") }
         }
     )
+
+    if (showDatePicker) {
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = FutureEventCalculator.utcMillisFromEpochDay(targetEpochDay)
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        targetEpochDay = FutureEventCalculator.epochDayFromUtcMillis(millis)
+                    }
+                    showDatePicker = false
+                }) { Text("确定") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("取消") }
+            }
+        ) {
+            DatePicker(state = pickerState)
+        }
+    }
 }
 
 

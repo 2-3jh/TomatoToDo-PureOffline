@@ -5,6 +5,7 @@ import androidx.room.PrimaryKey
 import com.offline.tomatotodo.pure.domain.model.CollectionId
 import com.offline.tomatotodo.pure.domain.model.FocusRecord
 import com.offline.tomatotodo.pure.domain.model.FutureEvent
+import com.offline.tomatotodo.pure.domain.model.FutureRepeatCycle
 import com.offline.tomatotodo.pure.domain.model.HabitCycle
 import com.offline.tomatotodo.pure.domain.model.ProgressUnit
 import com.offline.tomatotodo.pure.domain.model.TimingMode
@@ -71,7 +72,8 @@ data class FutureEventEntity(
     val description: String,
     val targetEpochDay: Long,
     val colorArgb: Int,
-    val isPinned: Boolean
+    val isPinned: Boolean,
+    val repeatCycle: String = FutureRepeatCycle.NONE.name
 )
 
 fun TodoEntity.toDomain(): TodoItem {
@@ -247,7 +249,8 @@ fun FutureEventEntity.toDomain(): FutureEvent = FutureEvent(
     description = description,
     targetEpochDay = targetEpochDay,
     colorArgb = colorArgb,
-    isPinned = isPinned
+    isPinned = isPinned,
+    repeatCycle = runCatching { FutureRepeatCycle.valueOf(repeatCycle) }.getOrDefault(FutureRepeatCycle.NONE)
 )
 
 fun FutureEvent.toEntity(): FutureEventEntity = FutureEventEntity(
@@ -256,5 +259,6 @@ fun FutureEvent.toEntity(): FutureEventEntity = FutureEventEntity(
     description = description,
     targetEpochDay = targetEpochDay,
     colorArgb = colorArgb,
-    isPinned = isPinned
+    isPinned = isPinned,
+    repeatCycle = repeatCycle.name
 )

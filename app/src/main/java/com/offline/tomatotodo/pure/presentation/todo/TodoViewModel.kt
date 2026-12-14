@@ -7,6 +7,7 @@ import com.offline.tomatotodo.pure.AppContainer
 import com.offline.tomatotodo.pure.domain.model.CollectionId
 import com.offline.tomatotodo.pure.domain.model.FocusRecord
 import com.offline.tomatotodo.pure.domain.model.FutureEvent
+import com.offline.tomatotodo.pure.domain.model.FutureRepeatCycle
 import com.offline.tomatotodo.pure.domain.model.TimingMode
 import com.offline.tomatotodo.pure.domain.model.TodoCollection
 import com.offline.tomatotodo.pure.domain.model.TodoId
@@ -201,13 +202,20 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
 
     fun currentEpochDay(): Long = container.clockProvider.currentEpochDay()
 
-    fun createFutureEvent(title: String, targetEpochDay: Long, colorArgb: Int, onSuccess: () -> Unit) {
+    fun createFutureEvent(
+        title: String,
+        targetEpochDay: Long,
+        colorArgb: Int,
+        repeatCycle: FutureRepeatCycle = FutureRepeatCycle.NONE,
+        onSuccess: () -> Unit
+    ) {
         viewModelScope.launch {
             container.futureEventRepository.save(
                 FutureEvent(
                     title = title,
                     targetEpochDay = targetEpochDay,
-                    colorArgb = colorArgb
+                    colorArgb = colorArgb,
+                    repeatCycle = repeatCycle
                 )
             )
             onSuccess()

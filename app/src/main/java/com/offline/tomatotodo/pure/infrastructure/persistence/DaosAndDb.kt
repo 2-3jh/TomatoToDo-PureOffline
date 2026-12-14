@@ -80,7 +80,7 @@ interface FutureEventDao {
 
 @Database(
     entities = [TodoEntity::class, CollectionEntity::class, FocusRecordEntity::class, FutureEventEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -95,6 +95,12 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE todo_items ADD COLUMN estimatedPomodoros INTEGER NOT NULL DEFAULT 1")
                 db.execSQL("ALTER TABLE todo_items ADD COLUMN completedPomodoros INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE todo_items ADD COLUMN priority INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE future_events ADD COLUMN repeatCycle TEXT NOT NULL DEFAULT 'NONE'")
             }
         }
     }

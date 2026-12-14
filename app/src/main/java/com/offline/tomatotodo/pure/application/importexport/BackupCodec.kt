@@ -3,6 +3,7 @@ package com.offline.tomatotodo.pure.application.importexport
 import com.offline.tomatotodo.pure.domain.model.CollectionId
 import com.offline.tomatotodo.pure.domain.model.FocusRecord
 import com.offline.tomatotodo.pure.domain.model.FutureEvent
+import com.offline.tomatotodo.pure.domain.model.FutureRepeatCycle
 import com.offline.tomatotodo.pure.domain.model.HabitCycle
 import com.offline.tomatotodo.pure.domain.model.ProgressUnit
 import com.offline.tomatotodo.pure.domain.model.TimingMode
@@ -139,6 +140,7 @@ object BackupCodec {
                 put("targetEpochDay", e.targetEpochDay)
                 put("colorArgb", e.colorArgb)
                 put("isPinned", e.isPinned)
+                put("repeatCycle", e.repeatCycle.name)
             })
         }
         root.put("futureEvents", evArr)
@@ -237,7 +239,10 @@ object BackupCodec {
                     description = o.optString("description", ""),
                     targetEpochDay = o.optLong("targetEpochDay", 0L),
                     colorArgb = o.optInt("colorArgb", 0xFF4285F4.toInt()),
-                    isPinned = o.optBoolean("isPinned", false)
+                    isPinned = o.optBoolean("isPinned", false),
+                    repeatCycle = runCatching {
+                        FutureRepeatCycle.valueOf(o.optString("repeatCycle", "NONE"))
+                    }.getOrDefault(FutureRepeatCycle.NONE)
                 )
             )
         }

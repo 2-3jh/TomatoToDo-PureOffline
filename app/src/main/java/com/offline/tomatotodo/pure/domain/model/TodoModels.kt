@@ -95,11 +95,19 @@ data class TodoCollection(
     val sortOrder: Int = 0
 )
 
+enum class FutureRepeatCycle(val displayName: String) {
+    NONE("单次"),
+    WEEKLY("每周"),
+    MONTHLY("每月"),
+    YEARLY("每年/纪念日")
+}
+
 data class FutureEvent(
     val id: Long = 0L,
     val title: String,
     val description: String = "",
     val targetEpochDay: Long,
     val colorArgb: Int,
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    val repeatCycle: FutureRepeatCycle = FutureRepeatCycle.NONE
 )
