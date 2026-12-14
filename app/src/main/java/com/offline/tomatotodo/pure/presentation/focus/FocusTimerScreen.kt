@@ -296,12 +296,31 @@ fun FocusTimerScreen(
                 runCatching { BitmapFactory.decodeFile(selectedCustomWp) }.getOrNull()
             }
             if (customBmp != null) {
-                Image(
-                    bitmap = customBmp.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
+                val imgIsLandscape = customBmp.width > customBmp.height
+                val orientationMatches = imgIsLandscape == currentlyLandscape
+                if (orientationMatches) {
+                    Image(
+                        bitmap = customBmp.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    // Different orientation: darkened crop backdrop + sharp full-image fit in center
+                    Image(
+                        bitmap = customBmp.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        alpha = 0.35f,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Image(
+                        bitmap = customBmp.asImageBitmap(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             } else {
                 AmbientWallpaperBackground(wallpaper = wallpaper, isLandscape = currentlyLandscape)
             }
@@ -1094,18 +1113,38 @@ private fun AudioMixerSheetContent(
 @Composable
 private fun AmbientWallpaperBackground(wallpaper: AmbientWallpaper, isLandscape: Boolean = false) {
     when (wallpaper) {
-        AmbientWallpaper.AI_AURORA_CABIN -> StaticWallpaperImage(
-            if (isLandscape) R.drawable.bg_aurora_cabin else R.drawable.bg_aurora_cabin_port
-        )
-        AmbientWallpaper.AI_ZEN_BAMBOO -> StaticWallpaperImage(
-            if (isLandscape) R.drawable.bg_zen_bamboo else R.drawable.bg_zen_bamboo_port
-        )
         AmbientWallpaper.AI_TWILIGHT_OCEAN -> StaticWallpaperImage(
             if (isLandscape) R.drawable.bg_twilight_ocean else R.drawable.bg_twilight_ocean_port
         )
+        AmbientWallpaper.AI_MOON_LAKE -> StaticWallpaperImage(
+            if (isLandscape) R.drawable.bg_moon_lake else R.drawable.bg_moon_lake_port
+        )
+        AmbientWallpaper.MAC_PASTEL_DAWN -> if (isLandscape) {
+            StaticWallpaperImage(R.drawable.bg_pastel_clouds)
+        } else {
+            PastelDawnVectorBackground()
+        }
         AmbientWallpaper.FLOW_AURORA -> AnimatedAuroraBackground()
         AmbientWallpaper.COSMOS_STARFIELD -> AnimatedCosmosBackground()
         AmbientWallpaper.GINKGO_SKY -> AnimatedGinkgoBackground()
+    }
+}
+
+@Composable
+private fun PastelDawnVectorBackground() {
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        drawRect(
+            brush = Brush.verticalGradient(
+                listOf(Color(0xFF4A5580), Color(0xFF8E7C9F), Color(0xFFD69F9E), Color(0xFFF3C6B6))
+            )
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFFFFE5D9).copy(alpha = 0.45f), Color.Transparent)
+            ),
+            radius = size.maxDimension * 0.55f,
+            center = Offset(size.width * 0.5f, size.height * 0.65f)
+        )
     }
 }
 

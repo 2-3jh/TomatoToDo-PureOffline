@@ -186,10 +186,19 @@ fun TomatoPureMainScreen(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+            } else if (spec == "res:pastel_dawn") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFF4A5580), Color(0xFF8E7C9F), Color(0xFFD69F9E), Color(0xFFF3C6B6))
+                            )
+                        )
+                )
             } else {
                 val resId = when (spec) {
-                    "res:aurora_port" -> R.drawable.bg_aurora_cabin_port
-                    "res:bamboo_port" -> R.drawable.bg_zen_bamboo_port
+                    "res:moon_lake_port" -> R.drawable.bg_moon_lake_port
                     "res:twilight_port" -> R.drawable.bg_twilight_ocean_port
                     else -> R.drawable.bg_twilight_ocean_port
                 }

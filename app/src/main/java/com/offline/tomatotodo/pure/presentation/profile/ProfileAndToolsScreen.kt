@@ -207,9 +207,9 @@ fun ProfileAndToolsScreen(
         item {
             val presets = listOf(
                 null to "纯色默认",
-                "res:aurora_port" to "极光雪屋",
-                "res:bamboo_port" to "晨雾竹林",
-                "res:twilight_port" to "暮色灯塔"
+                "res:twilight_port" to "暮色灯塔",
+                "res:moon_lake_port" to "月影静湖",
+                "res:pastel_dawn" to "云海粉黛"
             )
             Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
