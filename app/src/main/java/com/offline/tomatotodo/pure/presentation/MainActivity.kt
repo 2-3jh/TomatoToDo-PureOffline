@@ -79,6 +79,7 @@ import com.offline.tomatotodo.pure.domain.model.TodoCollection
 import com.offline.tomatotodo.pure.domain.model.TodoItem
 import com.offline.tomatotodo.pure.domain.model.TodoKind
 import com.offline.tomatotodo.pure.presentation.focus.FocusTimerScreen
+import com.offline.tomatotodo.pure.presentation.profile.ProfileAndToolsScreen
 import com.offline.tomatotodo.pure.presentation.stats.StatsAndCheckInScreen
 import com.offline.tomatotodo.pure.presentation.theme.PresetSwatchColors
 import com.offline.tomatotodo.pure.presentation.theme.TomatoPureTheme
@@ -92,9 +93,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val container = (application as TomatoPureApp).container
         setContent {
-            TomatoPureTheme {
-                TomatoPureMainScreen(todoViewModel)
+            val themeColor by container.resourceManager.themeColorArgb.collectAsState()
+            TomatoPureTheme(primaryColor = Color(themeColor)) {
+                TomatoPureMainScreen(todoViewModel, container)
             }
         }
     }
@@ -113,7 +116,7 @@ private val CARD_BG_DRAWABLES = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TomatoPureMainScreen(viewModel: TodoViewModel) {
+fun TomatoPureMainScreen(viewModel: TodoViewModel, container: com.offline.tomatotodo.pure.AppContainer) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var showAddTodoDialog by remember { mutableStateOf(false) }
     var showAddCollectionDialog by remember { mutableStateOf(false) }
@@ -230,7 +233,10 @@ fun TomatoPureMainScreen(viewModel: TodoViewModel) {
                     viewModel = viewModel,
                     onShowMessage = { viewModel.showMessage(it) }
                 )
-                3 -> PlaceholderMilestoneTab("M4 里程碑：学霸锁机 & 资源导入 (.ttpack) & 备份 (.tdbak)")
+                3 -> ProfileAndToolsScreen(
+                    container = container,
+                    onShowMessage = { viewModel.showMessage(it) }
+                )
             }
 
             if (timerSnapshot.state != FocusSessionState.IDLE) {

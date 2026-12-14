@@ -38,5 +38,10 @@
             android:name=".infrastructure.timer.TimerForegroundService"
             android:exported="false"
             android:foregroundServiceType="specialUse" />
+
+        <service
+            android:name=".infrastructure.xueba.XuebaMonitorService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse" />
     </application>
 </manifest>

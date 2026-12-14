@@ -7,6 +7,7 @@ import com.offline.tomatotodo.pure.application.todo.CreateTodoUseCase
 import com.offline.tomatotodo.pure.application.todo.RolloverMidnightUseCase
 import com.offline.tomatotodo.pure.domain.port.ClockProvider
 import com.offline.tomatotodo.pure.infrastructure.audio.MultiTrackAudioMixer
+import com.offline.tomatotodo.pure.infrastructure.importexport.LocalResourceAndBackupManager
 import com.offline.tomatotodo.pure.infrastructure.persistence.AppDatabase
 import com.offline.tomatotodo.pure.infrastructure.persistence.DataStoreRolloverStore
 import com.offline.tomatotodo.pure.infrastructure.persistence.RoomCollectionRepository
@@ -16,6 +17,7 @@ import com.offline.tomatotodo.pure.infrastructure.persistence.RoomTodoRepository
 import com.offline.tomatotodo.pure.infrastructure.persistence.SystemClockProvider
 import com.offline.tomatotodo.pure.infrastructure.timer.DataStoreActiveSessionStore
 import com.offline.tomatotodo.pure.infrastructure.timer.FocusTimerController
+import com.offline.tomatotodo.pure.infrastructure.xueba.XuebaLockController
 
 class AppContainer(app: Application) {
     val database: AppDatabase = Room.databaseBuilder(
@@ -44,6 +46,15 @@ class AppContainer(app: Application) {
         completeFocusUseCase = completeFocusUseCase,
         sessionStore = sessionStore,
         audioMixer = audioMixer
+    )
+
+    val xuebaController = XuebaLockController(app)
+    val resourceManager = LocalResourceAndBackupManager(
+        app = app,
+        todoRepository = todoRepository,
+        collectionRepository = collectionRepository,
+        focusRecordRepository = focusRecordRepository,
+        futureEventRepository = futureEventRepository
     )
 }
 

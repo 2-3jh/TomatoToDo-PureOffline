@@ -5,7 +5,9 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Build
+import java.io.File
 import com.offline.tomatotodo.pure.R
 import com.offline.tomatotodo.pure.domain.model.AudioTrack
 import com.offline.tomatotodo.pure.domain.model.MixerChannel
@@ -146,10 +148,15 @@ class MultiTrackAudioMixer(private val context: Context) {
     }
 
     private fun startPlayer(channel: MixerChannel): Boolean {
-        val resId = BuiltInAudioCatalog.resolveRawResId(channel.track.rawResName) ?: return false
         requestAudioFocus()
         return runCatching {
-            val mp = MediaPlayer.create(context, resId) ?: return false
+            val mp = if (channel.track.rawResName.startsWith("file://")) {
+                val path = channel.track.rawResName.removePrefix("file://")
+                MediaPlayer.create(context, Uri.fromFile(File(path))) ?: return false
+            } else {
+                val resId = BuiltInAudioCatalog.resolveRawResId(channel.track.rawResName) ?: return false
+                MediaPlayer.create(context, resId) ?: return false
+            }
             mp.isLooping = true
             mp.setAudioAttributes(
                 AudioAttributes.Builder()
