@@ -48,7 +48,7 @@ class FocusTimerController(
         .stateIn(scope, SharingStarted.Eagerly, ClockStyle.STANDARD_RING)
 
     val wallpaper: StateFlow<AmbientWallpaper> = sessionStore.wallpaperFlow
-        .stateIn(scope, SharingStarted.Eagerly, AmbientWallpaper.FLOW_AURORA)
+        .stateIn(scope, SharingStarted.Eagerly, AmbientWallpaper.SEASON_SPRING)
 
     val clockScale: StateFlow<Float> = sessionStore.clockScaleFlow
         .stateIn(scope, SharingStarted.Eagerly, 1.0f)

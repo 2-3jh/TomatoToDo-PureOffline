@@ -30,17 +30,27 @@ enum class ClockStyle(val id: Int, val displayName: String) {
 }
 
 enum class AmbientWallpaper(val displayName: String, val isDynamic: Boolean) {
-    FLOW_AURORA("流光渐变", true),
-    COSMOS_STARFIELD("宇宙星河", true),
-    GINKGO_SKY("银杏天空", true),
+    SEASON_SPRING("春日樱林", false),
+    SEASON_SUMMER("盛夏海风", false),
+    SEASON_AUTUMN("秋枫晚照", false),
+    SEASON_WINTER("冬雪静谧", false),
+    ANIME_NIGHT("漫画星空", false),
+    MINIMAL_ART("极简留白", false),
+    FLOW_AURORA("极光流光", true),
+    COSMOS_STARFIELD("深空星云", true),
+    GINKGO_SKY("暖阳秋叶", true),
     CARD_1("晨曦云海", false),
     CARD_2("静谧山湖", false),
     CARD_3("暮色森林", false),
     CARD_4("星空剪影", false),
     CARD_5("海风微澜", false),
+    CARD_6("暮色山岚", false),
+    CARD_7("林间雾霭", false),
     SEASON_1("季卡·初晴", false),
     SEASON_2("季卡·夏夜", false),
-    SEASON_3("季卡·秋枫", false)
+    SEASON_3("季卡·秋枫", false),
+    SEASON_4("季卡·雪霁", false),
+    SEASON_5("季卡·星河", false)
 }
 
 enum class AudioCategory(val title: String) {

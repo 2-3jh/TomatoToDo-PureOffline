@@ -5,7 +5,11 @@ import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.graphics.Typeface
+import android.os.Build
 import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -34,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -202,6 +207,38 @@ fun FocusTimerScreen(
         }
     }
 
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(Unit) {
+        val window = (context as? Activity)?.window
+        val prevCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window?.attributes?.layoutInDisplayCutoutMode
+        } else null
+
+        if (window != null) {
+            WindowCompat.setDecorFitsSystemWindows(window, false)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+            }
+            WindowInsetsControllerCompat(window, view).apply {
+                hide(WindowInsetsCompat.Type.systemBars())
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        }
+        onDispose {
+            if (window != null) {
+                WindowCompat.setDecorFitsSystemWindows(window, true)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && prevCutoutMode != null) {
+                    window.attributes = window.attributes.apply {
+                        layoutInDisplayCutoutMode = prevCutoutMode
+                    }
+                }
+                WindowInsetsControllerCompat(window, view).show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
+    }
+
     val statusLabel = when (snapshot.state) {
         FocusSessionState.RUNNING -> "专注进行中"
         FocusSessionState.PAUSED -> "已暂停"
@@ -244,11 +281,39 @@ fun FocusTimerScreen(
                 .background(moodOverlayColor)
         )
 
-        if (currentlyLandscape) {
+        if (standByMode) {
+            // Pure fullscreen StandBy clock only (nothing else shown)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(clockScale) {
+                        detectTransformGestures { _, _, zoom, _ ->
+                            if (zoom != 1f) {
+                                controller.selectClockScale((clockScale * zoom).coerceIn(0.6f, 1.6f))
+                            }
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                val standbyScale = (clockScale * if (currentlyLandscape) 1.28f else 1.12f).coerceIn(0.6f, 1.9f)
+                Box(modifier = Modifier.graphicsLayer(scaleX = standbyScale, scaleY = standbyScale)) {
+                    FocusClockFace(
+                        style = clockStyle,
+                        displayMillis = snapshot.displayMillis,
+                        progress = snapshot.progress,
+                        todoName = "",
+                        statusLabel = "",
+                        customFontFamily = customFontFamily,
+                        minimalMode = true
+                    )
+                }
+            }
+        } else if (currentlyLandscape) {
             // Landscape two-pane focus layout
             Row(
                 modifier = Modifier
                     .fillMaxSize()
+                    .safeDrawingPadding()
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -284,19 +349,17 @@ fun FocusTimerScreen(
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    AnimatedVisibility(visible = !standByMode, enter = fadeIn(), exit = fadeOut()) {
-                        TopToolbarRow(
-                            keepScreenOn = keepScreenOn,
-                            onMinimize = onMinimize,
-                            onToggleOrientation = {
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                isLandscape = !isLandscape
-                            },
-                            onOpenStyle = { showStyleSheet = true },
-                            onOpenWallpaper = { showWallpaperSheet = true },
-                            onToggleKeepScreenOn = { keepScreenOn = !keepScreenOn }
-                        )
-                    }
+                    TopToolbarRow(
+                        keepScreenOn = keepScreenOn,
+                        onMinimize = onMinimize,
+                        onToggleOrientation = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            isLandscape = !isLandscape
+                        },
+                        onOpenStyle = { showStyleSheet = true },
+                        onOpenWallpaper = { showWallpaperSheet = true },
+                        onToggleKeepScreenOn = { keepScreenOn = !keepScreenOn }
+                    )
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
@@ -321,9 +384,18 @@ fun FocusTimerScreen(
                         state = snapshot.state,
                         activeTracksCount = activeChannels.size,
                         onOpenAudio = { showAudioSheet = true },
-                        onPause = { controller.pause() },
-                        onResume = { controller.resume() },
-                        onRestart = { controller.restart() },
+                        onPause = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            controller.pause()
+                        },
+                        onResume = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            controller.resume()
+                        },
+                        onRestart = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            controller.restart()
+                        },
                         onStop = { showStopDialog = true }
                     )
                 }
@@ -333,7 +405,8 @@ fun FocusTimerScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 28.dp),
+                    .safeDrawingPadding()
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
@@ -907,6 +980,12 @@ private fun AudioMixerSheetContent(
 @Composable
 private fun AmbientWallpaperBackground(wallpaper: AmbientWallpaper) {
     when (wallpaper) {
+        AmbientWallpaper.SEASON_SPRING -> StaticWallpaperImage(R.drawable.pic_season_1)
+        AmbientWallpaper.SEASON_SUMMER -> StaticWallpaperImage(R.drawable.pic_season_2)
+        AmbientWallpaper.SEASON_AUTUMN -> StaticWallpaperImage(R.drawable.pic_season_3)
+        AmbientWallpaper.SEASON_WINTER -> StaticWallpaperImage(R.drawable.pic_season_4)
+        AmbientWallpaper.ANIME_NIGHT -> StaticWallpaperImage(R.drawable.pic_manhua_7)
+        AmbientWallpaper.MINIMAL_ART -> StaticWallpaperImage(R.drawable.pic_simple_5)
         AmbientWallpaper.FLOW_AURORA -> AnimatedAuroraBackground()
         AmbientWallpaper.COSMOS_STARFIELD -> AnimatedCosmosBackground()
         AmbientWallpaper.GINKGO_SKY -> AnimatedGinkgoBackground()
@@ -915,9 +994,13 @@ private fun AmbientWallpaperBackground(wallpaper: AmbientWallpaper) {
         AmbientWallpaper.CARD_3 -> StaticWallpaperImage(R.drawable.new_card_bg_3)
         AmbientWallpaper.CARD_4 -> StaticWallpaperImage(R.drawable.new_card_bg_4)
         AmbientWallpaper.CARD_5 -> StaticWallpaperImage(R.drawable.new_card_bg_5)
+        AmbientWallpaper.CARD_6 -> StaticWallpaperImage(R.drawable.new_card_bg_6)
+        AmbientWallpaper.CARD_7 -> StaticWallpaperImage(R.drawable.new_card_bg_7)
         AmbientWallpaper.SEASON_1 -> StaticWallpaperImage(R.drawable.season_card_card1)
         AmbientWallpaper.SEASON_2 -> StaticWallpaperImage(R.drawable.season_card_card2)
         AmbientWallpaper.SEASON_3 -> StaticWallpaperImage(R.drawable.season_card_card3)
+        AmbientWallpaper.SEASON_4 -> StaticWallpaperImage(R.drawable.season_card_card4)
+        AmbientWallpaper.SEASON_5 -> StaticWallpaperImage(R.drawable.season_card_card5)
     }
 }
 
@@ -937,23 +1020,30 @@ private fun AnimatedAuroraBackground() {
     val shift by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(8000, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse),
         label = "aurora_shift"
     )
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(
             brush = Brush.linearGradient(
-                colors = listOf(Color(0xFF0F2027), Color(0xFF203A43), Color(0xFF2C5364)),
-                start = Offset(0f, size.height * shift * 0.4f),
+                colors = listOf(Color(0xFF0B132B), Color(0xFF1C2541), Color(0xFF3A506B)),
+                start = Offset(0f, size.height * shift * 0.3f),
                 end = Offset(size.width, size.height)
             )
         )
         drawCircle(
             brush = Brush.radialGradient(
-                listOf(Color(0xFF00BFA5).copy(alpha = 0.28f), Color.Transparent)
+                listOf(Color(0xFF5BC0BE).copy(alpha = 0.42f), Color.Transparent)
+            ),
+            radius = size.maxDimension * 0.65f,
+            center = Offset(size.width * (0.2f + 0.6f * shift), size.height * 0.3f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFF7B2CBF).copy(alpha = 0.32f), Color.Transparent)
             ),
             radius = size.maxDimension * 0.55f,
-            center = Offset(size.width * (0.25f + 0.5f * shift), size.height * 0.35f)
+            center = Offset(size.width * (0.85f - 0.5f * shift), size.height * 0.72f)
         )
     }
 }
@@ -962,22 +1052,36 @@ private fun AnimatedAuroraBackground() {
 private fun AnimatedCosmosBackground() {
     val infinite = rememberInfiniteTransition(label = "cosmos")
     val twinkle by infinite.animateFloat(
-        initialValue = 0.3f,
+        initialValue = 0.25f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3200, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(3800, easing = LinearEasing), RepeatMode.Reverse),
         label = "cosmos_twinkle"
     )
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFF080A1A), Color(0xFF1A1446), Color(0xFF0E1B3A)))
+            brush = Brush.verticalGradient(listOf(Color(0xFF070B19), Color(0xFF17113B), Color(0xFF0A192F)))
         )
-        for (i in 0 until 45) {
-            val x = ((i * 73) % 100) / 100f * size.width
-            val y = ((i * 41) % 100) / 100f * size.height
-            val alpha = if (i % 2 == 0) twinkle else (1.3f - twinkle).coerceIn(0.2f, 1f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFF6366F1).copy(alpha = 0.28f), Color.Transparent)
+            ),
+            radius = size.maxDimension * 0.55f,
+            center = Offset(size.width * 0.3f, size.height * 0.35f)
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFFEC4899).copy(alpha = 0.20f), Color.Transparent)
+            ),
+            radius = size.maxDimension * 0.5f,
+            center = Offset(size.width * 0.75f, size.height * 0.68f)
+        )
+        for (i in 0 until 60) {
+            val x = ((i * 73 + 11) % 100) / 100f * size.width
+            val y = ((i * 41 + 19) % 100) / 100f * size.height
+            val alpha = if (i % 2 == 0) twinkle else (1.25f - twinkle).coerceIn(0.2f, 0.9f)
             drawCircle(
                 color = Color.White.copy(alpha = alpha * 0.75f),
-                radius = ((i % 3) + 1).dp.toPx(),
+                radius = if (i % 7 == 0) 2.2.dp.toPx() else 1.1.dp.toPx(),
                 center = Offset(x, y)
             )
         }
@@ -987,24 +1091,24 @@ private fun AnimatedCosmosBackground() {
 @Composable
 private fun AnimatedGinkgoBackground() {
     val infinite = rememberInfiniteTransition(label = "ginkgo")
-    val fall by infinite.animateFloat(
+    val shift by infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
-        label = "ginkgo_fall"
+        animationSpec = infiniteRepeatable(tween(10000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "ginkgo_shift"
     )
     Canvas(modifier = Modifier.fillMaxSize()) {
         drawRect(
-            brush = Brush.verticalGradient(listOf(Color(0xFF283593), Color(0xFF5C6BC0), Color(0xFFFFCA28).copy(alpha = 0.35f)))
-        )
-        for (i in 0 until 14) {
-            val x = (((i * 29) % 100) / 100f) * size.width
-            val y = ((fall + i * 0.08f) % 1f) * size.height
-            drawCircle(
-                color = Color(0xFFFFD54F).copy(alpha = 0.55f),
-                radius = 7.dp.toPx(),
-                center = Offset(x, y)
+            brush = Brush.linearGradient(
+                listOf(Color(0xFF2D1E2F), Color(0xFF4E2A3A), Color(0xFFB56576), Color(0xFFE56B6F))
             )
-        }
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(Color(0xFFFFD166).copy(alpha = 0.38f), Color.Transparent)
+            ),
+            radius = size.maxDimension * 0.6f,
+            center = Offset(size.width * (0.3f + 0.4f * shift), size.height * 0.28f)
+        )
     }
 }

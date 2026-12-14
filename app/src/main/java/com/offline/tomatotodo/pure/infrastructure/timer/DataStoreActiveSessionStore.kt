@@ -76,8 +76,8 @@ class DataStoreActiveSessionStore(private val context: Context) {
     }
 
     val wallpaperFlow: Flow<AmbientWallpaper> = context.focusSessionDataStore.data.map { prefs ->
-        val raw = prefs[Keys.WALLPAPER] ?: AmbientWallpaper.FLOW_AURORA.name
-        runCatching { AmbientWallpaper.valueOf(raw) }.getOrDefault(AmbientWallpaper.FLOW_AURORA)
+        val raw = prefs[Keys.WALLPAPER] ?: AmbientWallpaper.SEASON_SPRING.name
+        runCatching { AmbientWallpaper.valueOf(raw) }.getOrDefault(AmbientWallpaper.SEASON_SPRING)
     }
 
     val clockScaleFlow: Flow<Float> = context.focusSessionDataStore.data.map { prefs ->

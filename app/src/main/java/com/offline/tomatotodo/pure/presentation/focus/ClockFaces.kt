@@ -1,17 +1,13 @@
 package com.offline.tomatotodo.pure.presentation.focus
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,26 +17,34 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -58,12 +62,15 @@ fun FocusClockFace(
     todoName: String,
     statusLabel: String,
     customFontFamily: FontFamily? = null,
+    minimalMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val totalSec = (displayMillis / 1000L).coerceAtLeast(0L)
     val mm = (totalSec / 60L).toInt()
     val ss = (totalSec % 60L).toInt()
     val formatted = String.format("%02d:%02d", mm, ss)
+    val safeName = if (minimalMode) "" else todoName
+    val safeStatus = if (minimalMode) "" else statusLabel
 
     CompositionLocalProvider(
         LocalTextStyle provides if (customFontFamily != null) {
@@ -73,17 +80,17 @@ fun FocusClockFace(
         }
     ) {
         when (style) {
-            ClockStyle.STANDARD_RING -> StandardRingClock(formatted, progress, todoName, statusLabel, modifier)
-            ClockStyle.DIGITAL_LED -> DigitalLedClock(formatted, todoName, statusLabel, modifier)
-            ClockStyle.FLIP_CLOCK -> FlipClockFace(mm, ss, todoName, statusLabel, modifier)
-            ClockStyle.DOODLE -> DoodleClockFace(formatted, progress, todoName, statusLabel, modifier)
-            ClockStyle.MINIMAL_DIAL -> MinimalDialClock(formatted, progress, todoName, statusLabel, modifier)
-            ClockStyle.MATRIX_RAIN -> MatrixRainClock(formatted, todoName, statusLabel, modifier)
-            ClockStyle.FIREWORK_PARTICLES -> FireworkParticlesClock(formatted, progress, todoName, statusLabel, modifier)
-            ClockStyle.JELLY_BUBBLES -> JellyBubblesClock(formatted, progress, todoName, statusLabel, modifier)
-            ClockStyle.FLOW_POSTER -> FlowPosterClock(formatted, todoName, statusLabel, modifier)
-            ClockStyle.MINIMAL_DOTS -> MinimalDotsClock(formatted, progress, todoName, statusLabel, modifier)
-            ClockStyle.ANALOG_CLOCK -> AnalogClockFace(mm, ss, formatted, todoName, statusLabel, modifier)
+            ClockStyle.STANDARD_RING -> StandardRingClock(formatted, progress, safeName, safeStatus, modifier)
+            ClockStyle.DIGITAL_LED -> DigitalLedClock(formatted, safeName, safeStatus, modifier)
+            ClockStyle.FLIP_CLOCK -> FlipClockFace(mm, ss, safeName, safeStatus, modifier)
+            ClockStyle.DOODLE -> DoodleClockFace(formatted, progress, safeName, safeStatus, modifier)
+            ClockStyle.MINIMAL_DIAL -> MinimalDialClock(formatted, progress, safeName, safeStatus, modifier)
+            ClockStyle.MATRIX_RAIN -> MatrixRainClock(formatted, safeName, safeStatus, modifier)
+            ClockStyle.FIREWORK_PARTICLES -> FireworkParticlesClock(formatted, progress, safeName, safeStatus, modifier)
+            ClockStyle.JELLY_BUBBLES -> JellyBubblesClock(formatted, progress, safeName, safeStatus, modifier)
+            ClockStyle.FLOW_POSTER -> FlowPosterClock(formatted, safeName, safeStatus, modifier)
+            ClockStyle.MINIMAL_DOTS -> MinimalDotsClock(formatted, progress, safeName, safeStatus, modifier)
+            ClockStyle.ANALOG_CLOCK -> AnalogClockFace(mm, ss, formatted, safeName, safeStatus, modifier)
         }
     }
 }
@@ -161,49 +168,163 @@ private fun FlipClockFace(
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            FlipCard(value = String.format("%02d", mm))
-            Text(":", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            FlipCard(value = String.format("%02d", ss))
+            MechanicalFlipCard(value = String.format("%02d", mm))
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.85f)))
+                Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = 0.85f)))
+            }
+            MechanicalFlipCard(value = String.format("%02d", ss))
         }
-        Spacer(Modifier.height(14.dp))
-        Text(todoName, fontSize = 16.sp, color = Color.White, fontWeight = FontWeight.Medium)
-        Text(statusLabel, fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
+        if (todoName.isNotEmpty() || statusLabel.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            if (todoName.isNotEmpty()) Text(todoName, fontSize = 16.sp, color = Color.White, fontWeight = FontWeight.Medium)
+            if (statusLabel.isNotEmpty()) Text(statusLabel, fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
+        }
+    }
+}
+
+private val TopHalfShape = GenericShape { size, _ ->
+    lineTo(size.width, 0f)
+    lineTo(size.width, size.height * 0.5f)
+    lineTo(0f, size.height * 0.5f)
+    close()
+}
+
+private val BottomHalfShape = GenericShape { size, _ ->
+    moveTo(0f, size.height * 0.5f)
+    lineTo(size.width, size.height * 0.5f)
+    lineTo(size.width, size.height)
+    lineTo(0f, size.height)
+    close()
+}
+
+@Composable
+private fun MechanicalFlipCard(value: String) {
+    var previousValue by remember { mutableStateOf(value) }
+    var currentValue by remember { mutableStateOf(value) }
+    val flipAngle = remember { Animatable(180f) }
+
+    LaunchedEffect(value) {
+        if (value != currentValue) {
+            previousValue = currentValue
+            currentValue = value
+            flipAngle.snapTo(0f)
+            flipAngle.animateTo(
+                targetValue = 180f,
+                animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
+            )
+            previousValue = value
+        }
+    }
+
+    val density = LocalDensity.current.density
+    val angle = flipAngle.value
+
+    Box(
+        modifier = Modifier
+            .size(width = 114.dp, height = 134.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(Color(0xFF14161B))
+            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(18.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        // Static Top Half (New Value)
+        FlipHalfDigit(
+            digit = currentValue,
+            isTop = true,
+            modifier = Modifier.fillMaxSize().clip(TopHalfShape)
+        )
+        // Static Bottom Half (Old Value while flipping top, then New Value)
+        FlipHalfDigit(
+            digit = if (angle < 90f) previousValue else currentValue,
+            isTop = false,
+            modifier = Modifier.fillMaxSize().clip(BottomHalfShape)
+        )
+
+        // 3D Animated Flap
+        if (angle < 90f) {
+            FlipHalfDigit(
+                digit = previousValue,
+                isTop = true,
+                shadeAlpha = (angle / 90f) * 0.45f,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(TopHalfShape)
+                    .graphicsLayer {
+                        rotationX = -angle
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        cameraDistance = 14f * density
+                    }
+            )
+        } else if (angle < 180f) {
+            FlipHalfDigit(
+                digit = currentValue,
+                isTop = false,
+                shadeAlpha = ((180f - angle) / 90f) * 0.35f,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(BottomHalfShape)
+                    .graphicsLayer {
+                        rotationX = 180f - angle
+                        transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        cameraDistance = 14f * density
+                    }
+            )
+        }
+
+        // Center mechanical hinge gap & side pins
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(Color.Black.copy(alpha = 0.85f))
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(width = 5.dp, height = 14.dp)
+                .background(Color(0xFF3A3F4B), RoundedCornerShape(2.dp))
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .size(width = 5.dp, height = 14.dp)
+                .background(Color(0xFF3A3F4B), RoundedCornerShape(2.dp))
+        )
     }
 }
 
 @Composable
-private fun FlipCard(value: String) {
+private fun FlipHalfDigit(
+    digit: String,
+    isTop: Boolean,
+    shadeAlpha: Float = 0f,
+    modifier: Modifier = Modifier
+) {
+    val bgBrush = if (isTop) {
+        Brush.verticalGradient(listOf(Color(0xFF282C36), Color(0xFF1D2028)))
+    } else {
+        Brush.verticalGradient(listOf(Color(0xFF191B22), Color(0xFF222630)))
+    }
     Box(
-        modifier = Modifier
-            .size(width = 104.dp, height = 118.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF1F232B).copy(alpha = 0.88f))
-            .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(16.dp)),
+        modifier = modifier.background(bgBrush),
         contentAlignment = Alignment.Center
     ) {
-        AnimatedContent(
-            targetState = value,
-            transitionSpec = {
-                (slideInVertically { -it / 2 } + fadeIn()) togetherWith
-                    (slideOutVertically { it / 2 } + fadeOut())
-            },
-            label = "flip_digit"
-        ) { digit ->
-            Text(
-                text = digit,
-                fontSize = 54.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                color = Color.White
+        Text(
+            text = digit,
+            fontSize = 66.sp,
+            fontWeight = FontWeight.ExtraBold,
+            fontFamily = FontFamily.Monospace,
+            color = Color(0xFFF3F4F6)
+        )
+        if (shadeAlpha > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = shadeAlpha))
             )
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .width(96.dp)
-                .height(1.5.dp)
-                .background(Color.Black.copy(alpha = 0.55f))
-        )
     }
 }
 
