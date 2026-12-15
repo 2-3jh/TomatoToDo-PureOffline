@@ -37,7 +37,8 @@ class FocusTimerController(
     private val todoRepository: TodoRepository,
     private val completeFocusUseCase: CompleteFocusUseCase,
     private val sessionStore: DataStoreActiveSessionStore,
-    val audioMixer: MultiTrackAudioMixer
+    val audioMixer: MultiTrackAudioMixer,
+    private val onFocusRecordSaved: () -> Unit = {}
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val stateMachine = FocusTimerStateMachine(clockProvider)
@@ -145,6 +146,7 @@ class FocusTimerController(
                     endedAtMillis = now,
                     abandoned = false
                 )
+                onFocusRecordSaved()
             }
             return
         }
@@ -203,6 +205,7 @@ class FocusTimerController(
                     abandonReason = abandonReason,
                     note = note
                 )
+                onFocusRecordSaved()
             }
         }
     }
@@ -234,6 +237,7 @@ class FocusTimerController(
                     endedAtMillis = now,
                     abandoned = false
                 )
+                onFocusRecordSaved()
             }
             val restSession = stateMachine.startRest(restMinutes = 5)
             if (restSession != null) {

@@ -9,6 +9,7 @@ import com.offline.tomatotodo.pure.application.todo.UpdateTodoUseCase
 import com.offline.tomatotodo.pure.domain.port.ClockProvider
 import com.offline.tomatotodo.pure.infrastructure.audio.MultiTrackAudioMixer
 import com.offline.tomatotodo.pure.infrastructure.importexport.LocalResourceAndBackupManager
+import com.offline.tomatotodo.pure.infrastructure.sync.WebDavSyncManager
 import com.offline.tomatotodo.pure.infrastructure.persistence.AppDatabase
 import com.offline.tomatotodo.pure.infrastructure.persistence.DataStoreRolloverStore
 import com.offline.tomatotodo.pure.infrastructure.persistence.RoomCollectionRepository
@@ -41,13 +42,21 @@ class AppContainer(app: Application) {
 
     val sessionStore = DataStoreActiveSessionStore(app)
     val audioMixer = MultiTrackAudioMixer(app)
+    val webDavSyncManager = WebDavSyncManager(
+        app = app,
+        todoRepository = todoRepository,
+        collectionRepository = collectionRepository,
+        focusRecordRepository = focusRecordRepository,
+        futureEventRepository = futureEventRepository
+    )
     val timerController = FocusTimerController(
         app = app,
         clockProvider = clockProvider,
         todoRepository = todoRepository,
         completeFocusUseCase = completeFocusUseCase,
         sessionStore = sessionStore,
-        audioMixer = audioMixer
+        audioMixer = audioMixer,
+        onFocusRecordSaved = { webDavSyncManager.triggerAutoSyncIfEnabled() }
     )
 
     val xuebaController = XuebaLockController(app)

@@ -31,8 +31,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,11 +52,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.offline.tomatotodo.pure.AppContainer
 import com.offline.tomatotodo.pure.presentation.theme.PresetSwatchColors
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -75,8 +81,11 @@ fun ProfileAndToolsScreen(
     val importedWallpapers by container.resourceManager.importedWallpapers.collectAsState()
     val importedAudios by container.resourceManager.importedAudios.collectAsState()
     val importedFonts by container.resourceManager.importedFonts.collectAsState()
+    val webDavConfig by container.webDavSyncManager.config.collectAsState()
+    val isSyncing by container.webDavSyncManager.isSyncing.collectAsState()
 
     var showWhitelistDialog by remember { mutableStateOf(false) }
+    var showWebDavDialog by remember { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -357,6 +366,126 @@ fun ProfileAndToolsScreen(
             }
         }
 
+        // WebDAV Cloud Sync (Nutstore / Nextcloud / Alist)
+        item {
+            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("WebDAV 云端同步", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text(
+                                text = if (webDavConfig.isConfigured) {
+                                    "已配置：${webDavConfig.username} · 目录 /${webDavConfig.remoteFolder}"
+                                } else {
+                                    "支持坚果云免费版 / Nextcloud / Alist 等"
+                                },
+                                fontSize = 12.sp,
+                                color = Color.Gray
+                            )
+                        }
+                        OutlinedButton(onClick = { showWebDavDialog = true }) {
+                            Text(if (webDavConfig.isConfigured) "修改配置" else "配置", fontSize = 12.sp)
+                        }
+                    }
+
+                    if (webDavConfig.lastSyncStatus.isNotBlank()) {
+                        val timeStr = if (webDavConfig.lastSyncMillis > 0L) {
+                            SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
+                                .format(Date(webDavConfig.lastSyncMillis))
+                        } else ""
+                        Text(
+                            text = if (timeStr.isNotBlank()) "$timeStr · ${webDavConfig.lastSyncStatus}" else webDavConfig.lastSyncStatus,
+                            fontSize = 11.sp,
+                            color = Color.Gray
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("专注完成后自动双向同步", fontSize = 13.sp)
+                        Switch(
+                            checked = webDavConfig.autoSyncAfterFocus,
+                            onCheckedChange = { enabled ->
+                                if (enabled && !webDavConfig.isConfigured) {
+                                    onShowMessage("请先配置 WebDAV 账号信息")
+                                } else {
+                                    container.webDavSyncManager.setAutoSyncAfterFocus(enabled)
+                                }
+                            }
+                        )
+                    }
+
+                    Button(
+                        enabled = !isSyncing,
+                        onClick = {
+                            if (!webDavConfig.isConfigured) {
+                                showWebDavDialog = true
+                            } else {
+                                scope.launch {
+                                    container.webDavSyncManager.twoWaySync()
+                                        .onSuccess(onShowMessage)
+                                        .onFailure { onShowMessage(it.message ?: "同步失败") }
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (isSyncing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Color.White
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("正在同步...", fontSize = 13.sp)
+                        } else {
+                            Text("立即双向同步（合并并上传）", fontSize = 13.sp)
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            enabled = !isSyncing,
+                            onClick = {
+                                if (!webDavConfig.isConfigured) {
+                                    showWebDavDialog = true
+                                } else {
+                                    scope.launch {
+                                        container.webDavSyncManager.uploadOnly()
+                                            .onSuccess(onShowMessage)
+                                            .onFailure { onShowMessage(it.message ?: "上传失败") }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("仅上传到云端", fontSize = 12.sp) }
+                        OutlinedButton(
+                            enabled = !isSyncing,
+                            onClick = {
+                                if (!webDavConfig.isConfigured) {
+                                    showWebDavDialog = true
+                                } else {
+                                    scope.launch {
+                                        container.webDavSyncManager.pullAndMergeOnly()
+                                            .onSuccess(onShowMessage)
+                                            .onFailure { onShowMessage(it.message ?: "拉取失败") }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("仅拉取合并", fontSize = 12.sp) }
+                    }
+                }
+            }
+        }
+
     }
 
     if (showWhitelistDialog) {
@@ -389,6 +518,97 @@ fun ProfileAndToolsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showWhitelistDialog = false }) { Text("完成") }
+            }
+        )
+    }
+
+    if (showWebDavDialog) {
+        var serverUrl by remember(webDavConfig) { mutableStateOf(webDavConfig.serverUrl) }
+        var username by remember(webDavConfig) { mutableStateOf(webDavConfig.username) }
+        var password by remember(webDavConfig) { mutableStateOf(webDavConfig.password) }
+        var remoteFolder by remember(webDavConfig) { mutableStateOf(webDavConfig.remoteFolder) }
+        var testStatus by remember { mutableStateOf<String?>(null) }
+        var testing by remember { mutableStateOf(false) }
+
+        AlertDialog(
+            onDismissRequest = { showWebDavDialog = false },
+            title = { Text("配置 WebDAV 云端同步") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "以坚果云为例：服务器填 https://dav.jianguoyun.com/dav/ ，密码请使用网页端「安全选项 -> 第三方应用管理」生成的应用密码。",
+                        fontSize = 11.sp,
+                        color = Color.Gray
+                    )
+                    OutlinedTextField(
+                        value = serverUrl,
+                        onValueChange = { serverUrl = it },
+                        label = { Text("服务器地址") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = { username = it },
+                        label = { Text("账号 / 邮箱") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text("应用密码") },
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = remoteFolder,
+                        onValueChange = { remoteFolder = it },
+                        label = { Text("云端文件夹名称") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            enabled = !testing,
+                            onClick = {
+                                testing = true
+                                testStatus = "正在测试连接..."
+                                scope.launch {
+                                    container.webDavSyncManager.testConnection(serverUrl, username, password)
+                                        .onSuccess { testStatus = it }
+                                        .onFailure { testStatus = it.message ?: "连接失败" }
+                                    testing = false
+                                }
+                            }
+                        ) {
+                            Text("测试连接", fontSize = 12.sp)
+                        }
+                        if (testStatus != null) {
+                            Text(
+                                text = testStatus.orEmpty(),
+                                fontSize = 11.sp,
+                                color = if (testStatus?.startsWith("连接成功") == true) Color(0xFF2E7D32) else Color(0xFFD32F2F),
+                                modifier = Modifier.weight(1f).padding(start = 8.dp)
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    container.webDavSyncManager.saveConfig(serverUrl, username, password, remoteFolder)
+                    showWebDavDialog = false
+                    onShowMessage("已保存 WebDAV 配置")
+                }) { Text("保存") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showWebDavDialog = false }) { Text("取消") }
             }
         )
     }
