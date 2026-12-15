@@ -1125,6 +1125,9 @@ private fun AmbientWallpaperBackground(wallpaper: AmbientWallpaper, isLandscape:
         } else {
             StaticWallpaperImage(R.drawable.bg_sea_salt_dawn_port)
         }
+        AmbientWallpaper.AI_STARRY_ALPINE -> StaticWallpaperImage(
+            if (isLandscape) R.drawable.bg_starry_alpine else R.drawable.bg_starry_alpine_port
+        )
         AmbientWallpaper.MAC_PASTEL_DAWN -> if (isLandscape) {
             StaticWallpaperImage(R.drawable.bg_pastel_clouds)
         } else {

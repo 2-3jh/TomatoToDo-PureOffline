@@ -210,6 +210,7 @@ fun ProfileAndToolsScreen(
                 "res:twilight_port" to "暮色灯塔",
                 "res:moon_lake_port" to "月影静湖",
                 "res:sea_salt_port" to "海盐晨曦",
+                "res:starry_alpine_port" to "星夜雪峰",
                 "res:pastel_dawn" to "云海粉黛",
                 "res:morandi_wave" to "莫兰迪波纹"
             )

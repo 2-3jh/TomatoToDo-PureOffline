@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,6 +47,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,7 +91,7 @@ fun StatsAndCheckInScreen(
 ) {
     val allRecords by viewModel.allFocusRecords.collectAsState()
     val futureEvents by viewModel.futureEvents.collectAsState()
-    val todayEpochDay = remember { viewModel.currentEpochDay() }
+    val todayEpochDay = remember(allRecords) { viewModel.currentEpochDay() }
     val selectedCustomWp by (resourceManager?.selectedCustomWallpaperPath
         ?: remember { kotlinx.coroutines.flow.MutableStateFlow<String?>(null) }).collectAsState()
 
@@ -617,9 +619,18 @@ private fun AddFutureEventDialog(
 
 @Composable
 private fun GitHubHeatmapGrid(cells: List<DailyTrendPoint>) {
-    val weeks = cells.chunked(7)
+    val weeks = remember(cells) { cells.chunked(7) }
     val maxMins = max(25, cells.maxOfOrNull { it.minutes } ?: 25)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(weeks.size) {
+        if (weeks.isNotEmpty()) {
+            listState.scrollToItem(weeks.lastIndex)
+        }
+    }
+    LazyRow(
+        state = listState,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
         items(weeks) { week ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 week.forEach { pt ->

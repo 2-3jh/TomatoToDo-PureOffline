@@ -210,6 +210,7 @@ fun TomatoPureMainScreen(
                 val resId = when (spec) {
                     "res:moon_lake_port" -> R.drawable.bg_moon_lake_port
                     "res:sea_salt_port" -> R.drawable.bg_sea_salt_dawn_port
+                    "res:starry_alpine_port" -> R.drawable.bg_starry_alpine_port
                     "res:twilight_port" -> R.drawable.bg_twilight_ocean_port
                     else -> R.drawable.bg_twilight_ocean_port
                 }
@@ -241,21 +242,7 @@ fun TomatoPureMainScreen(
                     actionIconContentColor = Color.White
                 ),
                 title = {
-                    Column {
-                        Text(tabTitles[selectedTab], fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = Color.White.copy(alpha = 0.2f),
-                            modifier = Modifier.padding(top = 2.dp)
-                        ) {
-                            Text(
-                                "纯本地离线版 · 零联网",
-                                fontSize = 11.sp,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
+                    Text(tabTitles[selectedTab], fontWeight = FontWeight.Bold, fontSize = 19.sp)
                 },
                 actions = {
                     IconButton(onClick = { selectedTab = 2 }) {
