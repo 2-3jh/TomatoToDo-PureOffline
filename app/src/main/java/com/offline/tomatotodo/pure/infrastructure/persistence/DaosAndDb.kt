@@ -34,6 +34,9 @@ interface TodoDao {
 
     @Query("DELETE FROM todo_items WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM todo_items")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -52,6 +55,9 @@ interface CollectionDao {
 
     @Query("DELETE FROM todo_collections WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM todo_collections")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -64,6 +70,9 @@ interface FocusRecordDao {
 
     @Insert
     suspend fun insertAll(records: List<FocusRecordEntity>)
+
+    @Query("DELETE FROM focus_records")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -76,6 +85,9 @@ interface FutureEventDao {
 
     @Query("DELETE FROM future_events WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM future_events")
+    suspend fun deleteAll()
 }
 
 @Database(

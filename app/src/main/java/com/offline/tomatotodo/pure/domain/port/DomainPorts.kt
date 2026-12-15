@@ -17,6 +17,7 @@ interface TodoRepository {
     suspend fun save(item: TodoItem): TodoId
     suspend fun update(item: TodoItem)
     suspend fun delete(id: TodoId)
+    suspend fun clearAll()
 }
 
 interface CollectionRepository {
@@ -25,18 +26,21 @@ interface CollectionRepository {
     suspend fun save(collection: TodoCollection): CollectionId
     suspend fun update(collection: TodoCollection)
     suspend fun delete(id: CollectionId)
+    suspend fun clearAll()
 }
 
 interface FocusRecordRepository {
     fun observeAll(): Flow<List<FocusRecord>>
     fun observeRecordsByEpochDay(epochDay: Long): Flow<List<FocusRecord>>
     suspend fun insertAll(records: List<FocusRecord>)
+    suspend fun clearAll()
 }
 
 interface FutureEventRepository {
     fun observeAll(): Flow<List<FutureEvent>>
     suspend fun save(event: FutureEvent): Long
     suspend fun delete(id: Long)
+    suspend fun clearAll()
 }
 
 interface ClockProvider {

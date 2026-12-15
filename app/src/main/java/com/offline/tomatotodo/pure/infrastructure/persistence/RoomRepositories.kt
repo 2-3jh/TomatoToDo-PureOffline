@@ -44,6 +44,8 @@ class RoomTodoRepository(private val dao: TodoDao) : TodoRepository {
     override suspend fun update(item: TodoItem) = dao.update(item.toEntity())
 
     override suspend fun delete(id: TodoId) = dao.deleteById(id.value)
+
+    override suspend fun clearAll() = dao.deleteAll()
 }
 
 class RoomCollectionRepository(private val dao: CollectionDao) : CollectionRepository {
@@ -59,6 +61,8 @@ class RoomCollectionRepository(private val dao: CollectionDao) : CollectionRepos
     override suspend fun update(collection: TodoCollection) = dao.update(collection.toEntity())
 
     override suspend fun delete(id: CollectionId) = dao.deleteById(id.value)
+
+    override suspend fun clearAll() = dao.deleteAll()
 }
 
 class RoomFocusRecordRepository(private val dao: FocusRecordDao) : FocusRecordRepository {
@@ -70,6 +74,8 @@ class RoomFocusRecordRepository(private val dao: FocusRecordDao) : FocusRecordRe
 
     override suspend fun insertAll(records: List<FocusRecord>) =
         dao.insertAll(records.map { it.toEntity() })
+
+    override suspend fun clearAll() = dao.deleteAll()
 }
 
 class RoomFutureEventRepository(private val dao: FutureEventDao) : FutureEventRepository {
@@ -79,6 +85,8 @@ class RoomFutureEventRepository(private val dao: FutureEventDao) : FutureEventRe
     override suspend fun save(event: FutureEvent): Long = dao.insert(event.toEntity())
 
     override suspend fun delete(id: Long) = dao.deleteById(id)
+
+    override suspend fun clearAll() = dao.deleteAll()
 }
 
 class SystemClockProvider : ClockProvider {

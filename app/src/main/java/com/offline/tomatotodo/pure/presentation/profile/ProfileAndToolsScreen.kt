@@ -86,6 +86,7 @@ fun ProfileAndToolsScreen(
 
     var showWhitelistDialog by remember { mutableStateOf(false) }
     var showWebDavDialog by remember { mutableStateOf(false) }
+    var showOverwriteConfirmDialog by remember { mutableStateOf(false) }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -482,6 +483,23 @@ fun ProfileAndToolsScreen(
                             modifier = Modifier.weight(1f)
                         ) { Text("仅拉取合并", fontSize = 12.sp) }
                     }
+                    OutlinedButton(
+                        enabled = !isSyncing,
+                        onClick = {
+                            if (!webDavConfig.isConfigured) {
+                                showWebDavDialog = true
+                            } else {
+                                showOverwriteConfirmDialog = true
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            "仅拉取（清空本地并覆盖为云端数据）",
+                            fontSize = 12.sp,
+                            color = Color(0xFFD32F2F)
+                        )
+                    }
                 }
             }
         }
@@ -609,6 +627,29 @@ fun ProfileAndToolsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showWebDavDialog = false }) { Text("取消") }
+            }
+        )
+    }
+
+    if (showOverwriteConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showOverwriteConfirmDialog = false },
+            title = { Text("确认覆盖本地数据？") },
+            text = {
+                Text("此操作会先清空本机当前所有待办、待办集、专注记录和未来倒计时，然后完全替换为云端数据。建议仅在换新设备或确定以云端为准时使用。")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showOverwriteConfirmDialog = false
+                    scope.launch {
+                        container.webDavSyncManager.pullAndOverwriteLocal()
+                            .onSuccess(onShowMessage)
+                            .onFailure { onShowMessage(it.message ?: "拉取覆盖失败") }
+                    }
+                }) { Text("确认清空并拉取") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showOverwriteConfirmDialog = false }) { Text("取消") }
             }
         )
     }

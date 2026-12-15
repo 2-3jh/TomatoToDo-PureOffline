@@ -206,6 +206,19 @@ class WebDavSyncManager(
         msg
     }
 
+    suspend fun pullAndOverwriteLocal(): Result<String> = withSyncLock {
+        val cfg = config.value
+        require(cfg.isConfigured) { "请先配置 WebDAV 账号信息" }
+        val auth = basicAuthHeader(cfg.username, cfg.password)
+        val downloaded = downloadRemoteBytes(remoteFileUrl(cfg), auth)
+            ?: error("云端暂无备份文件（${cfg.remoteFolder}/tomato_sync.tdbak），无法覆盖本地")
+        val payload = decodeZipPayload(downloaded)
+        val summary = overwriteLocalWithPayload(payload)
+        val msg = "已清空本地并同步为云端数据（$summary）"
+        recordSyncOutcome(msg)
+        msg
+    }
+
     fun triggerAutoSyncIfEnabled() {
         val cfg = config.value
         if (!cfg.autoSyncAfterFocus || !cfg.isConfigured) return
@@ -354,6 +367,42 @@ class WebDavSyncManager(
         }
 
         return "新增 $addedTodos 条待办、${newRecords.size} 条专注记录"
+    }
+
+    private suspend fun overwriteLocalWithPayload(payload: BackupPayload): String {
+        todoRepository.clearAll()
+        collectionRepository.clearAll()
+        focusRecordRepository.clearAll()
+        futureEventRepository.clearAll()
+
+        val collectionIdMap = mutableMapOf<Long, CollectionId>()
+        payload.collections.forEach { c ->
+            val oldId = c.id.value
+            val newId = collectionRepository.save(c.copy(id = CollectionId(0L)))
+            if (oldId > 0L) {
+                collectionIdMap[oldId] = newId
+            }
+        }
+
+        payload.todos.forEach { t ->
+            val mappedColId = t.collectionId?.value?.let { collectionIdMap[it] }
+            todoRepository.save(
+                t.copy(
+                    id = TodoId(0L),
+                    collectionId = mappedColId
+                )
+            )
+        }
+
+        if (payload.records.isNotEmpty()) {
+            focusRecordRepository.insertAll(payload.records)
+        }
+
+        payload.futureEvents.forEach { e ->
+            futureEventRepository.save(e.copy(id = 0L))
+        }
+
+        return "${payload.todos.size} 条待办 · ${payload.records.size} 条记录"
     }
 
     private suspend fun recordSyncOutcome(status: String) {
