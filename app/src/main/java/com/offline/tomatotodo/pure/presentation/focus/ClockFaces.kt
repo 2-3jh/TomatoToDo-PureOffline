@@ -375,8 +375,8 @@ private fun DoodleClockFace(
                 fontFamily = doodleFont,
                 color = if (accent == Color.White) Color(0xFFFFF8E1) else accent
             )
-            Text(todoName, fontSize = 15.sp, color = Color.White)
-            Text(statusLabel, fontSize = 12.sp, color = Color(0xFFFFE082))
+            if (todoName.isNotEmpty()) Text(todoName, fontSize = 15.sp, color = Color.White)
+            if (statusLabel.isNotEmpty()) Text(statusLabel, fontSize = 12.sp, color = Color(0xFFFFE082))
         }
     }
 }
@@ -408,8 +408,8 @@ private fun MinimalDialClock(
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(formatted, fontSize = 46.sp, fontWeight = FontWeight.Light, color = Color.White)
-            Text(todoName, fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f))
-            Text(statusLabel, fontSize = 11.sp, color = Color.White.copy(alpha = 0.65f))
+            if (todoName.isNotEmpty()) Text(todoName, fontSize = 14.sp, color = Color.White.copy(alpha = 0.85f))
+            if (statusLabel.isNotEmpty()) Text(statusLabel, fontSize = 11.sp, color = Color.White.copy(alpha = 0.65f))
         }
     }
 }
@@ -541,18 +541,21 @@ private fun JellyBubblesClock(
                 ),
                 radius = r
             )
+            val arcInset = 10.dp.toPx()
             drawArc(
                 color = Color.White.copy(alpha = 0.85f),
                 startAngle = -90f,
                 sweepAngle = 360f * progress.coerceIn(0f, 1f),
                 useCenter = false,
+                topLeft = Offset(arcInset, arcInset),
+                size = Size(size.width - arcInset * 2f, size.height - arcInset * 2f),
                 style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
             )
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(formatted, fontSize = 48.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-            Text(todoName, fontSize = 15.sp, color = Color.White)
-            Text(statusLabel, fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
+            if (todoName.isNotEmpty()) Text(todoName, fontSize = 15.sp, color = Color.White)
+            if (statusLabel.isNotEmpty()) Text(statusLabel, fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
         }
     }
 }
@@ -565,11 +568,15 @@ private fun FlowPosterClock(
     modifier: Modifier
 ) {
     Column(modifier = modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(statusLabel.uppercase(), fontSize = 12.sp, letterSpacing = 4.sp, color = Color.White.copy(alpha = 0.75f))
-        Spacer(Modifier.height(6.dp))
+        if (statusLabel.isNotEmpty()) {
+            Text(statusLabel.uppercase(), fontSize = 12.sp, letterSpacing = 4.sp, color = Color.White.copy(alpha = 0.75f))
+            Spacer(Modifier.height(6.dp))
+        }
         Text(formatted, fontSize = 72.sp, fontWeight = FontWeight.Black, color = Color.White)
-        Spacer(Modifier.height(8.dp))
-        Text(todoName, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.92f))
+        if (todoName.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(todoName, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = 0.92f))
+        }
     }
 }
 
@@ -596,9 +603,11 @@ private fun MinimalDotsClock(
                 )
             }
         }
-        Spacer(Modifier.height(14.dp))
-        Text(todoName, fontSize = 15.sp, color = Color.White.copy(alpha = 0.9f))
-        Text(statusLabel, fontSize = 12.sp, color = Color.White.copy(alpha = 0.65f))
+        if (todoName.isNotEmpty() || statusLabel.isNotEmpty()) {
+            Spacer(Modifier.height(14.dp))
+            if (todoName.isNotEmpty()) Text(todoName, fontSize = 15.sp, color = Color.White.copy(alpha = 0.9f))
+            if (statusLabel.isNotEmpty()) Text(statusLabel, fontSize = 12.sp, color = Color.White.copy(alpha = 0.65f))
+        }
     }
 }
 
