@@ -65,6 +65,10 @@ class TodoAndFocusUseCaseTest {
         override suspend fun delete(id: TodoId) {
             items.value = items.value.filterNot { it.id == id }
         }
+
+        override suspend fun clearAll() {
+            items.value = emptyList()
+        }
     }
 
     private class InMemoryFocusRecordRepository : FocusRecordRepository {
@@ -75,6 +79,10 @@ class TodoAndFocusUseCaseTest {
 
         override suspend fun insertAll(records: List<FocusRecord>) {
             this.records.value = this.records.value + records
+        }
+
+        override suspend fun clearAll() {
+            this.records.value = emptyList()
         }
     }
 
