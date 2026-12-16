@@ -488,15 +488,21 @@ private fun TodoListTab(
         }
         return
     }
+    val cardShape = remember { RoundedCornerShape(12.dp) }
+    val cardScrimBrush = remember {
+        Brush.horizontalGradient(
+            listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.25f))
+        )
+    }
     LazyColumn(
         contentPadding = PaddingValues(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(todos, key = { it.id.value }) { item ->
+        items(todos, key = { it.id.value }, contentType = { "todo_card" }) { item ->
             val bgRes = CARD_BG_DRAWABLES[item.cardBgResIndex.coerceIn(0, CARD_BG_DRAWABLES.lastIndex)]
             Card(
-                shape = RoundedCornerShape(12.dp),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                shape = cardShape,
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(82.dp)
@@ -515,11 +521,7 @@ private fun TodoListTab(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.25f))
-                                )
-                            )
+                            .background(cardScrimBrush)
                     )
                     Row(
                         modifier = Modifier

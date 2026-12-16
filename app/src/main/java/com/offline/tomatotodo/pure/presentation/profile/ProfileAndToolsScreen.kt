@@ -30,15 +30,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,10 +54,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.offline.tomatotodo.pure.AppContainer
 import com.offline.tomatotodo.pure.presentation.theme.PresetSwatchColors
 import kotlinx.coroutines.launch
@@ -87,6 +93,37 @@ fun ProfileAndToolsScreen(
     var showWhitelistDialog by remember { mutableStateOf(false) }
     var showWebDavDialog by remember { mutableStateOf(false) }
     var showOverwriteConfirmDialog by remember { mutableStateOf(false) }
+
+    // Cache permission IPC checks and only refresh on ON_RESUME to keep scroll composition jank-free.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var hasUsage by remember { mutableStateOf(container.xuebaController.hasUsageStatsPermission()) }
+    var hasOverlay by remember { mutableStateOf(container.xuebaController.hasOverlayPermission()) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasUsage = container.xuebaController.hasUsageStatsPermission()
+                hasOverlay = container.xuebaController.hasOverlayPermission()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val cardShape = remember { RoundedCornerShape(14.dp) }
+    val cardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+    val cardElevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    val syncTimeFormatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    val bgPresets = remember {
+        listOf(
+            null to "纯色默认",
+            "res:twilight_port" to "暮色灯塔",
+            "res:moon_lake_port" to "月影静湖",
+            "res:sea_salt_port" to "海盐晨曦",
+            "res:starry_alpine_port" to "星夜雪峰",
+            "res:pastel_dawn" to "云海粉黛",
+            "res:morandi_wave" to "莫兰迪波纹"
+        )
+    }
 
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -167,8 +204,8 @@ fun ProfileAndToolsScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Theme Color Picker + Dark Mode Toggle
-        item(key = "theme") {
-            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "theme", contentType = "theme_card") {
+            Card(shape = cardShape, colors = cardColors, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -214,28 +251,19 @@ fun ProfileAndToolsScreen(
         }
 
         // Main Screen Background Wallpaper
-        item(key = "main_bg") {
-            val presets = listOf(
-                null to "纯色默认",
-                "res:twilight_port" to "暮色灯塔",
-                "res:moon_lake_port" to "月影静湖",
-                "res:sea_salt_port" to "海盐晨曦",
-                "res:starry_alpine_port" to "星夜雪峰",
-                "res:pastel_dawn" to "云海粉黛",
-                "res:morandi_wave" to "莫兰迪波纹"
-            )
-            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "main_bg", contentType = "bg_card") {
+            Card(shape = cardShape, colors = cardColors, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("主界面背景壁纸", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(presets) { (spec, label) ->
+                        items(bgPresets, key = { it.first ?: "solid" }) { (spec, label) ->
                             FilterChip(
                                 selected = mainBgSpec == spec,
                                 onClick = { container.resourceManager.setMainBackgroundSpec(spec) },
                                 label = { Text(label) }
                             )
                         }
-                        items(importedWallpapers) { wp ->
+                        items(importedWallpapers, key = { it.path }) { wp ->
                             val spec = "file:${wp.path}"
                             FilterChip(
                                 selected = mainBgSpec == spec,
@@ -249,10 +277,8 @@ fun ProfileAndToolsScreen(
         }
 
         // Xueba App-Lock
-        item(key = "xueba") {
-            val hasUsage = container.xuebaController.hasUsageStatsPermission()
-            val hasOverlay = container.xuebaController.hasOverlayPermission()
-            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "xueba", contentType = "xueba_card") {
+            Card(shape = cardShape, colors = cardColors, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -305,8 +331,8 @@ fun ProfileAndToolsScreen(
         }
 
         // Local Resource Hub (SAF)
-        item(key = "saf_hub") {
-            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "saf_hub", contentType = "saf_card") {
+            Card(shape = cardShape, colors = cardColors, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("本地资源导入中心（SAF）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(
@@ -339,8 +365,8 @@ fun ProfileAndToolsScreen(
         }
 
         // Backup & Export (.tdbak / CSV / Markdown)
-        item(key = "backup_export") {
-            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "backup_export", contentType = "backup_card") {
+            Card(shape = cardShape, colors = cardColors, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("离线备份与数据导出", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -368,8 +394,8 @@ fun ProfileAndToolsScreen(
         }
 
         // WebDAV Cloud Sync (Nutstore / Nextcloud / Alist)
-        item(key = "webdav_sync") {
-            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "webdav_sync", contentType = "webdav_card") {
+            Card(shape = cardShape, colors = cardColors, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -395,8 +421,7 @@ fun ProfileAndToolsScreen(
 
                     if (webDavConfig.lastSyncStatus.isNotBlank()) {
                         val timeStr = if (webDavConfig.lastSyncMillis > 0L) {
-                            SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
-                                .format(Date(webDavConfig.lastSyncMillis))
+                            syncTimeFormatter.format(Date(webDavConfig.lastSyncMillis))
                         } else ""
                         Text(
                             text = if (timeStr.isNotBlank()) "$timeStr · ${webDavConfig.lastSyncStatus}" else webDavConfig.lastSyncStatus,
