@@ -106,7 +106,9 @@ fun AddEditTodoDialog(
     }
 
     var selectedCollectionId by remember { mutableStateOf(initialCollectionId) }
-    var estimatedPomosText by remember { mutableStateOf((initialTodo?.estimatedPomodoros ?: 1).toString()) }
+    var estimatedPomosText by remember {
+        mutableStateOf(initialTodo?.estimatedPomodoros?.takeIf { it > 0 }?.toString() ?: "")
+    }
     var priority by remember { mutableIntStateOf(initialTodo?.priority ?: 0) }
     var showAdvanced by remember { mutableStateOf(false) }
     var hideNextDay by remember { mutableStateOf(initialTodo?.hideNextDayAfterComplete ?: false) }
@@ -155,7 +157,7 @@ fun AddEditTodoDialog(
                             )
                             else -> TodoKind.Normal
                         }
-                        val estPomos = estimatedPomosText.toIntOrNull()?.coerceIn(1, 30) ?: 1
+                        val estPomos = estimatedPomosText.toIntOrNull()?.coerceIn(1, 30) ?: 0
                         onConfirm(name, timing, kind, hideNextDay, selectedCollectionId, estPomos, priority)
                     }) {
                         Icon(Icons.Default.Check, contentDescription = "确定")
@@ -324,7 +326,8 @@ fun AddEditTodoDialog(
                     OutlinedTextField(
                         value = estimatedPomosText,
                         onValueChange = { estimatedPomosText = it.filter(Char::isDigit) },
-                        label = { Text("预计番茄钟数 (1-30)") },
+                        label = { Text("预计番茄钟数 (留空不设)") },
+                        placeholder = { Text("默认不设 (可选 1-30)") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()

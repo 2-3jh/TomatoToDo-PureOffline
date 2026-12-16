@@ -574,9 +574,11 @@ private fun formatSubtitle(item: TodoItem): String {
         TimingMode.CountUp -> "正向计时"
         TimingMode.NoTimer -> "不计时"
     }
-    val pomoStr = if (item.estimatedPomodoros > 1 || item.completedPomodoros > 0) {
-        " · ${item.completedPomodoros}/${item.estimatedPomodoros}🍅"
-    } else ""
+    val pomoStr = when {
+        item.estimatedPomodoros > 0 -> " · ${item.completedPomodoros}/${item.estimatedPomodoros}🍅"
+        item.completedPomodoros > 0 -> " · ${item.completedPomodoros}🍅"
+        else -> ""
+    }
     val kindStr = when (val k = item.kind) {
         is TodoKind.Normal -> ""
         is TodoKind.Goal -> {

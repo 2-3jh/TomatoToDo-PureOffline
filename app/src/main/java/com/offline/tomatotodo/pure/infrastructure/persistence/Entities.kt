@@ -36,7 +36,7 @@ data class TodoEntity(
     val cardBgResIndex: Int,
     val cardBgUri: String?,
     val createdAtMillis: Long,
-    val estimatedPomodoros: Int = 1,
+    val estimatedPomodoros: Int = 0,
     val completedPomodoros: Int = 0,
     val priority: Int = 0
 )
@@ -111,7 +111,7 @@ fun TodoEntity.toDomain(): TodoItem {
         cardBgResIndex = cardBgResIndex,
         cardBgUri = cardBgUri,
         createdAtMillis = createdAtMillis,
-        estimatedPomodoros = estimatedPomodoros.coerceAtLeast(1),
+        estimatedPomodoros = estimatedPomodoros.coerceAtLeast(0),
         completedPomodoros = completedPomodoros.coerceAtLeast(0),
         priority = priority.coerceIn(0, 2)
     )

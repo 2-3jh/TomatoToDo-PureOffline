@@ -22,7 +22,7 @@ class CreateTodoUseCase(
         collectionId: CollectionId? = null,
         hideNextDayAfterComplete: Boolean = false,
         cardBgResIndex: Int = 0,
-        estimatedPomodoros: Int = 1,
+        estimatedPomodoros: Int = 0,
         priority: Int = 0
     ): Result<TodoId> {
         val validName = TodoName.create(rawName).getOrElse { return Result.failure(it) }
@@ -43,7 +43,7 @@ class CreateTodoUseCase(
             hideNextDayAfterComplete = hideNextDayAfterComplete,
             cardBgResIndex = cardBgResIndex.coerceIn(0, 7),
             createdAtMillis = clockProvider.nowMillis(),
-            estimatedPomodoros = estimatedPomodoros.coerceAtLeast(1),
+            estimatedPomodoros = estimatedPomodoros.coerceAtLeast(0),
             priority = priority.coerceIn(0, 2)
         )
         return Result.success(todoRepository.save(item))
@@ -139,7 +139,7 @@ class UpdateTodoUseCase(
                 kind = normalizedKind,
                 collectionId = collectionId,
                 hideNextDayAfterComplete = hideNextDayAfterComplete,
-                estimatedPomodoros = estimatedPomodoros.coerceAtLeast(1),
+                estimatedPomodoros = estimatedPomodoros.coerceAtLeast(0),
                 priority = priority.coerceIn(0, 2)
             )
         )

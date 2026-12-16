@@ -81,7 +81,7 @@ data class TodoItem(
     val cardBgResIndex: Int = 0,
     val cardBgUri: String? = null,
     val createdAtMillis: Long = 0L,
-    val estimatedPomodoros: Int = 1,
+    val estimatedPomodoros: Int = 0,
     val completedPomodoros: Int = 0,
     val priority: Int = 0 // 0=普通, 1=重要, 2=紧急重要
 )

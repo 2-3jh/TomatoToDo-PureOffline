@@ -72,7 +72,7 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
         kind: TodoKind,
         hideNextDayAfterComplete: Boolean,
         collectionId: CollectionId? = null,
-        estimatedPomodoros: Int = 1,
+        estimatedPomodoros: Int = 0,
         priority: Int = 0,
         onSuccess: () -> Unit
     ) {
