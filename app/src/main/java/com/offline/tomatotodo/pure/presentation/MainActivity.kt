@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -173,7 +174,8 @@ fun TomatoPureMainScreen(
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (mainBgSpec != null) {
-            val spec = mainBgSpec!!
+            Box(modifier = Modifier.fillMaxSize().graphicsLayer {}) {
+                val spec = mainBgSpec!!
             if (spec.startsWith("file:")) {
                 val bmp = remember(spec) {
                     runCatching { BitmapFactory.decodeFile(spec.removePrefix("file:")) }.getOrNull()
@@ -229,6 +231,7 @@ fun TomatoPureMainScreen(
                         else Color.White.copy(alpha = 0.35f)
                     )
             )
+            }
         }
 
         Scaffold(

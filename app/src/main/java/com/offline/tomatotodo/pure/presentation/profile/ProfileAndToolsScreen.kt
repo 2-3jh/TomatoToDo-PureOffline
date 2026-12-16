@@ -163,13 +163,13 @@ fun ProfileAndToolsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Theme Color Picker + Dark Mode Toggle
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(key = "theme") {
+            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -214,7 +214,7 @@ fun ProfileAndToolsScreen(
         }
 
         // Main Screen Background Wallpaper
-        item {
+        item(key = "main_bg") {
             val presets = listOf(
                 null to "纯色默认",
                 "res:twilight_port" to "暮色灯塔",
@@ -224,8 +224,8 @@ fun ProfileAndToolsScreen(
                 "res:pastel_dawn" to "云海粉黛",
                 "res:morandi_wave" to "莫兰迪波纹"
             )
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("主界面背景壁纸", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(presets) { (spec, label) ->
@@ -249,11 +249,11 @@ fun ProfileAndToolsScreen(
         }
 
         // Xueba App-Lock
-        item {
+        item(key = "xueba") {
             val hasUsage = container.xuebaController.hasUsageStatsPermission()
             val hasOverlay = container.xuebaController.hasOverlayPermission()
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -305,9 +305,9 @@ fun ProfileAndToolsScreen(
         }
 
         // Local Resource Hub (SAF)
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item(key = "saf_hub") {
+            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("本地资源导入中心（SAF）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Text(
                         "已导入：壁纸 ${importedWallpapers.size} · 音频 ${importedAudios.size} · 字体 ${importedFonts.size}",
@@ -339,9 +339,9 @@ fun ProfileAndToolsScreen(
         }
 
         // Backup & Export (.tdbak / CSV / Markdown)
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item(key = "backup_export") {
+            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("离线备份与数据导出", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
@@ -368,9 +368,9 @@ fun ProfileAndToolsScreen(
         }
 
         // WebDAV Cloud Sync (Nutstore / Nextcloud / Alist)
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item(key = "webdav_sync") {
+            Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
