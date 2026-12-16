@@ -254,13 +254,13 @@ fun FocusTimerScreen(
     val view = androidx.compose.ui.platform.LocalView.current
     DisposableEffect(Unit) {
         val window = (context as? Activity)?.window
-        val prevCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            window?.attributes?.layoutInDisplayCutoutMode
-        } else null
-
         if (window != null) {
             WindowCompat.setDecorFitsSystemWindows(window, false)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.attributes = window.attributes.apply {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 window.attributes = window.attributes.apply {
                     layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
@@ -272,12 +272,8 @@ fun FocusTimerScreen(
         }
         onDispose {
             if (window != null) {
-                WindowCompat.setDecorFitsSystemWindows(window, true)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && prevCutoutMode != null) {
-                    window.attributes = window.attributes.apply {
-                        layoutInDisplayCutoutMode = prevCutoutMode
-                    }
-                }
+                // Keep edge-to-edge and cutout drawing intact when returning to MainActivity
+                WindowCompat.setDecorFitsSystemWindows(window, false)
                 WindowInsetsControllerCompat(window, view).show(WindowInsetsCompat.Type.systemBars())
             }
         }

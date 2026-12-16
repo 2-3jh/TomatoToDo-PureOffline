@@ -2,5 +2,7 @@
 <resources>
     <style name="Theme.TomatoPure" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowBackground">#FFF4F2EE</item>
     </style>
 </resources>
