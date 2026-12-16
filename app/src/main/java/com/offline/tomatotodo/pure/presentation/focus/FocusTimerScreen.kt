@@ -12,6 +12,8 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -205,6 +207,15 @@ fun FocusTimerScreen(
     val configuration = LocalConfiguration.current
     val currentlyLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+    var prevSessionState by remember { mutableStateOf(snapshot.state) }
+    var celebrationTrigger by remember { mutableStateOf(0) }
+    LaunchedEffect(snapshot.state) {
+        if (prevSessionState == FocusSessionState.RUNNING && snapshot.state == FocusSessionState.RESTING) {
+            celebrationTrigger++
+        }
+        prevSessionState = snapshot.state
+    }
+
     val moodOverlayColor by animateColorAsState(
         targetValue = if (snapshot.state == FocusSessionState.RESTING) {
             Color(0xFF004D40).copy(alpha = 0.45f)
@@ -333,6 +344,7 @@ fun FocusTimerScreen(
                 .fillMaxSize()
                 .background(moodOverlayColor)
         )
+        FocusCompletionBurstOverlay(triggerKey = celebrationTrigger)
 
         if (standByMode) {
             // Pure fullscreen StandBy clock only (nothing else shown)
@@ -1317,5 +1329,56 @@ private fun AnimatedGinkgoBackground() {
             radius = size.maxDimension * 0.6f,
             center = Offset(size.width * (0.3f + 0.4f * shift), size.height * 0.28f)
         )
+    }
+}
+
+@Composable
+private fun FocusCompletionBurstOverlay(triggerKey: Int) {
+    if (triggerKey <= 0) return
+    val progress = remember(triggerKey) { Animatable(0f) }
+    LaunchedEffect(triggerKey) {
+        progress.snapTo(0f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 2000, easing = FastOutSlowInEasing)
+        )
+    }
+    if (progress.value >= 1f) return
+    val palette = remember {
+        listOf(
+            Color(0xFFF39C7E),
+            Color(0xFF9AC2B0),
+            Color(0xFFE7C98A),
+            Color(0xFF9DB4CE),
+            Color.White
+        )
+    }
+    val particles = remember(triggerKey) {
+        List(28) { idx ->
+            val angle = (idx * (360.0 / 28.0) + (idx % 3) * 5.0) * kotlin.math.PI / 180.0
+            val speed = 0.28f + (idx % 5) * 0.11f
+            val radius = (3 + idx % 4).toFloat()
+            Triple(angle, speed, radius to palette[idx % palette.size])
+        }
+    }
+    val t = progress.value
+    val alpha = (1f - t).coerceIn(0f, 1f)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val cx = size.width / 2f
+            val cy = size.height * 0.46f
+            val maxSpread = size.minDimension * 0.55f
+            particles.forEach { (angle, speed, style) ->
+                val (radDp, color) = style
+                val dist = maxSpread * speed * t
+                val px = cx + (kotlin.math.cos(angle) * dist).toFloat()
+                val py = cy + (kotlin.math.sin(angle) * dist).toFloat() + (60.dp.toPx() * t * t)
+                drawCircle(
+                    color = color.copy(alpha = alpha * 0.9f),
+                    radius = radDp.dp.toPx() * (1f - t * 0.35f),
+                    center = Offset(px, py)
+                )
+            }
+        }
     }
 }

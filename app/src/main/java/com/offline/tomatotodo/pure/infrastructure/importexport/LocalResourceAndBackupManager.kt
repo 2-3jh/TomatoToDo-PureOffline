@@ -63,11 +63,12 @@ class LocalResourceAndBackupManager(
         val SELECTED_CUSTOM_WP = stringPreferencesKey("selected_custom_wallpaper_path")
         val SELECTED_CUSTOM_FONT = stringPreferencesKey("selected_custom_font_path")
         val MAIN_BG_SPEC = stringPreferencesKey("main_background_spec")
+        val USE_PHOTO_TODO_CARDS = booleanPreferencesKey("use_photo_todo_cards")
     }
 
     val themeColorArgb: StateFlow<Int> = app.resourceDataStore.data
-        .map { it[Keys.THEME_COLOR] ?: 0xFF4A90E2.toInt() }
-        .stateIn(scope, SharingStarted.Eagerly, 0xFF4A90E2.toInt())
+        .map { it[Keys.THEME_COLOR] ?: 0xFF728AA6.toInt() }
+        .stateIn(scope, SharingStarted.Eagerly, 0xFF728AA6.toInt())
 
     val darkMode: StateFlow<Boolean> = app.resourceDataStore.data
         .map { it[Keys.DARK_MODE] ?: false }
@@ -96,6 +97,16 @@ class LocalResourceAndBackupManager(
     val mainBackgroundSpec: StateFlow<String?> = app.resourceDataStore.data
         .map { it[Keys.MAIN_BG_SPEC]?.takeIf { s -> s.isNotBlank() } }
         .stateIn(scope, SharingStarted.Eagerly, null)
+
+    val usePhotoTodoCards: StateFlow<Boolean> = app.resourceDataStore.data
+        .map { it[Keys.USE_PHOTO_TODO_CARDS] ?: false }
+        .stateIn(scope, SharingStarted.Eagerly, false)
+
+    fun setUsePhotoTodoCards(enabled: Boolean) {
+        scope.launch {
+            app.resourceDataStore.edit { it[Keys.USE_PHOTO_TODO_CARDS] = enabled }
+        }
+    }
 
     fun setMainBackgroundSpec(spec: String?) {
         scope.launch {

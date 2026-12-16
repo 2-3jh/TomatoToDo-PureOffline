@@ -1,6 +1,7 @@
 package com.offline.tomatotodo.pure.presentation.stats
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -26,9 +27,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -78,6 +81,9 @@ import com.offline.tomatotodo.pure.domain.model.FutureEvent
 import com.offline.tomatotodo.pure.domain.model.FutureRepeatCycle
 import com.offline.tomatotodo.pure.infrastructure.export.LocalCheckInPosterGenerator
 import com.offline.tomatotodo.pure.infrastructure.importexport.LocalResourceAndBackupManager
+import com.offline.tomatotodo.pure.presentation.theme.MorandiMistBlue
+import com.offline.tomatotodo.pure.presentation.theme.MorandiOat
+import com.offline.tomatotodo.pure.presentation.theme.MorandiSage
 import com.offline.tomatotodo.pure.presentation.theme.PresetSwatchColors
 import com.offline.tomatotodo.pure.presentation.todo.TodoViewModel
 import kotlin.math.max
@@ -106,28 +112,60 @@ fun StatsAndCheckInScreen(
         FocusStatsCalculator.compute(allRecords, StatsPeriod.TODAY, todayEpochDay)
     }
     val context = LocalContext.current
+    val cardShape = remember { RoundedCornerShape(18.dp) }
+    val cardColors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+    val cardBorder = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    val cardElevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Period Filter
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatsPeriod.entries.forEach { p ->
-                    FilterChip(
-                        selected = period == p,
-                        onClick = { period = p },
-                        label = { Text(p.title) }
-                    )
+        // Segmented Period Pill Switcher
+        item(key = "period_tabs") {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    StatsPeriod.entries.forEach { p ->
+                        val selected = period == p
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                            shadowElevation = if (selected) 1.dp else 0.dp,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { period = p }
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = p.title,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
 
         // KPI Summary Card
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "kpi") {
+            Card(shape = cardShape, colors = cardColors, border = cardBorder, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -143,10 +181,12 @@ fun StatsAndCheckInScreen(
         }
 
         // Local Check-In Poster Card
-        item {
+        item(key = "poster") {
             Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+                shape = cardShape,
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)),
+                elevation = cardElevation,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -157,33 +197,36 @@ fun StatsAndCheckInScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("本地专注打卡海报", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("本地专注打卡海报", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
                         Text(
                             "连续 ${todaySummary.streakDays} 天 · 今日 ${todaySummary.totalMinutes} 分钟",
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
                         )
                     }
-                    Button(onClick = {
-                        posterBitmap = LocalCheckInPosterGenerator.renderPosterBitmap(
-                            todayMinutes = todaySummary.totalMinutes,
-                            streakDays = todaySummary.streakDays,
-                            totalDays = todaySummary.totalFocusDays,
-                            quote = "心无旁骛，方得始终。",
-                            customBgPath = selectedCustomWp
-                        )
-                    }) {
-                        Icon(Icons.Default.PhotoCamera, null, modifier = Modifier.size(18.dp))
+                    Button(
+                        shape = RoundedCornerShape(14.dp),
+                        onClick = {
+                            posterBitmap = LocalCheckInPosterGenerator.renderPosterBitmap(
+                                todayMinutes = todaySummary.totalMinutes,
+                                streakDays = todaySummary.streakDays,
+                                totalDays = todaySummary.totalFocusDays,
+                                quote = "心无旁骛，方得始终。",
+                                customBgPath = selectedCustomWp
+                            )
+                        }
+                    ) {
+                        Icon(Icons.Rounded.PhotoCamera, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("生成海报")
+                        Text("生成海报", fontSize = 13.sp)
                     }
                 }
             }
         }
 
         // GitHub-style 140-Day Heatmap & Achievement Badges
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "heatmap") {
+            Card(shape = cardShape, colors = cardColors, border = cardBorder, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("坚持轨迹热力图（近 20 周）", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Spacer(Modifier.height(10.dp))
@@ -192,8 +235,8 @@ fun StatsAndCheckInScreen(
             }
         }
 
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "badges") {
+            Card(shape = cardShape, colors = cardColors, border = cardBorder, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     val unlockedCount = summary.achievements.count { it.unlocked }
                     Text("本地成就徽章（$unlockedCount/${summary.achievements.size}）", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -211,8 +254,8 @@ fun StatsAndCheckInScreen(
         }
 
         // Pie Chart
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "pie") {
+            Card(shape = cardShape, colors = cardColors, border = cardBorder, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("专注分布（按待办）", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Spacer(Modifier.height(12.dp))
@@ -222,8 +265,8 @@ fun StatsAndCheckInScreen(
         }
 
         // 30-Day Line Chart
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "trend") {
+            Card(shape = cardShape, colors = cardColors, border = cardBorder, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("近 30 天专注趋势（分钟）", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Spacer(Modifier.height(12.dp))
@@ -233,8 +276,8 @@ fun StatsAndCheckInScreen(
         }
 
         // Weekly Heatmap + 24h Distribution
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "weekday_hourly") {
+            Card(shape = cardShape, colors = cardColors, border = cardBorder, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("星期专注热力分布", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                     Spacer(Modifier.height(10.dp))
@@ -248,17 +291,17 @@ fun StatsAndCheckInScreen(
         }
 
         // Future Countdown Events
-        item {
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        item(key = "future_events") {
+            Card(shape = cardShape, colors = cardColors, border = cardBorder, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("未来倒计时", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("未来倒计时", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         IconButton(onClick = { showAddEventDialog = true }) {
-                            Icon(Icons.Default.Add, contentDescription = "添加未来倒计时")
+                            Icon(Icons.Rounded.Add, contentDescription = "添加未来倒计时")
                         }
                     }
                     if (futureEvents.isEmpty()) {
@@ -280,11 +323,11 @@ fun StatsAndCheckInScreen(
         }
 
         // Focus Notes Timeline (Study Journal)
-        item {
+        item(key = "notes_timeline") {
             val notedRecords = remember(allRecords) {
                 allRecords.filter { it.note.isNotBlank() || !it.abandoned }.take(15)
             }
-            Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(shape = cardShape, colors = cardColors, border = cardBorder, elevation = cardElevation, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text("专注心得时间轴（学习手账）", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                     Spacer(Modifier.height(8.dp))
@@ -451,19 +494,19 @@ private fun WeekdayHeatmapRow(weekdayMinutes: List<Int>) {
         labels.forEachIndexed { idx, dayLabel ->
             val mins = weekdayMinutes.getOrElse(idx) { 0 }
             val ratio = (mins.toFloat() / maxVal).coerceIn(0f, 1f)
-            val cellColor = if (mins == 0) Color(0xFFEEEEEE) else Color(0xFF4285F4).copy(alpha = 0.25f + 0.75f * ratio)
+            val cellColor = if (mins == 0) MaterialTheme.colorScheme.surfaceVariant else MorandiMistBlue.copy(alpha = 0.28f + 0.72f * ratio)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     modifier = Modifier
                         .size(34.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .background(cellColor),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("${mins}m", fontSize = 10.sp, color = if (ratio > 0.5f) Color.White else Color.DarkGray)
+                    Text("${mins}m", fontSize = 10.sp, color = if (ratio > 0.45f) Color.White else MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Spacer(Modifier.height(4.dp))
-                Text("周$dayLabel", fontSize = 11.sp, color = Color.Gray)
+                Text("周$dayLabel", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -517,7 +560,7 @@ private fun FutureEventRow(
                 Text("$badge · $dateStr", fontSize = 13.sp, color = Color(event.colorArgb), fontWeight = FontWeight.Bold)
             }
             IconButton(onClick = onDelete) {
-                Icon(Icons.Default.Delete, contentDescription = "删除", tint = Color.Gray)
+                Icon(Icons.Rounded.DeleteOutline, contentDescription = "删除", tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -635,17 +678,18 @@ private fun GitHubHeatmapGrid(cells: List<DailyTrendPoint>) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 week.forEach { pt ->
                     val ratio = (pt.minutes.toFloat() / maxMins).coerceIn(0f, 1f)
+                    val emptyCellColor = MaterialTheme.colorScheme.surfaceVariant
                     val color = when {
-                        pt.minutes <= 0 -> Color(0xFFEBEDF0)
-                        ratio < 0.25f -> Color(0xFF9BE9A8)
-                        ratio < 0.55f -> Color(0xFF40C463)
-                        ratio < 0.8f -> Color(0xFF30A14E)
-                        else -> Color(0xFF216E39)
+                        pt.minutes <= 0 -> emptyCellColor
+                        ratio < 0.25f -> MorandiSage.copy(alpha = 0.35f)
+                        ratio < 0.55f -> MorandiSage.copy(alpha = 0.58f)
+                        ratio < 0.8f -> MorandiSage.copy(alpha = 0.80f)
+                        else -> MorandiSage
                     }
                     Box(
                         modifier = Modifier
                             .size(13.dp)
-                            .clip(RoundedCornerShape(3.dp))
+                            .clip(RoundedCornerShape(3.5.dp))
                             .background(color)
                     )
                 }
@@ -658,20 +702,33 @@ private fun GitHubHeatmapGrid(cells: List<DailyTrendPoint>) {
 private fun AchievementChip(badge: AchievementBadge) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (badge.unlocked) Color(0xFFFFF8E1) else Color(0xFFF3F4F6)
+        color = if (badge.unlocked) MorandiOat.copy(alpha = 0.18f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        border = if (badge.unlocked) BorderStroke(1.dp, MorandiOat.copy(alpha = 0.35f)) else null
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(
-                text = if (badge.unlocked) "🏆 ${badge.title}" else "🔒 ${badge.title}",
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-                color = if (badge.unlocked) Color(0xFFE65100) else Color.Gray
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = if (badge.unlocked) Icons.Rounded.EmojiEvents else Icons.Rounded.Lock,
+                contentDescription = null,
+                tint = if (badge.unlocked) MorandiOat else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(18.dp)
             )
-            Text(
-                text = badge.description,
-                fontSize = 11.sp,
-                color = if (badge.unlocked) Color(0xFF6D4C41) else Color.Gray.copy(alpha = 0.7f)
-            )
+            Column {
+                Text(
+                    text = badge.title,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
+                    color = if (badge.unlocked) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = badge.description,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

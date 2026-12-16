@@ -11,61 +11,71 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-val TomatoBlue = Color(0xFF4A90E2)
-val TomatoBlueDark = Color(0xFF6BA8F0)
+val TomatoBlue = Color(0xFF728AA6)
+val TomatoBlueDark = Color(0xFF8CA3BE)
+
+val MorandiMistBlue = Color(0xFF728AA6)
+val MorandiSage = Color(0xFF7EA08F)
+val MorandiClay = Color(0xFFC48984)
+val MorandiOat = Color(0xFFBEA282)
 
 val PresetSwatchColors = listOf(
-    Color(0xFF788FC2),
-    Color(0xFF26A7E6),
-    Color(0xFFFCA6C3),
-    Color(0xFF76CAC4),
-    Color(0xFF9F8BCF),
-    Color(0xFFF85648),
-    Color(0xFFC98E63),
-    Color(0xFF708090),
-    Color(0xFFEB738B),
-    Color(0xFF498BC9)
+    Color(0xFF728AA6), // 雾霭蓝
+    Color(0xFF7EA08F), // 鼠尾草绿
+    Color(0xFFC48984), // 陶土粉
+    Color(0xFFBEA282), // 燕麦暖棕
+    Color(0xFF968CAD), // 烟熏薰衣草
+    Color(0xFF738694), // 海盐板岩
+    Color(0xFFB87A82), // 干枯玫瑰
+    Color(0xFF5F8278)  // 雾松青
 )
 
 @Composable
 fun TomatoPureTheme(
     darkTheme: Boolean = false,
     primaryColor: Color = TomatoBlue,
-    statusBarColor: Color = primaryColor,
+    statusBarColor: Color? = null,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) {
         darkColorScheme(
             primary = primaryColor,
-            primaryContainer = primaryColor.copy(alpha = 0.25f),
-            onPrimaryContainer = Color.White,
-            background = Color(0xFF121212),
-            surface = Color(0xFF1E1E1E),
-            surfaceVariant = Color(0xFF242426),
+            secondary = MorandiSage,
+            primaryContainer = primaryColor.copy(alpha = 0.22f),
+            onPrimaryContainer = Color(0xFFECEFF4),
+            background = Color(0xFF12161F),
+            surface = Color(0xFF1C2230),
+            surfaceVariant = Color(0xFF252D3D),
+            outlineVariant = Color(0xFF2D3648),
             onPrimary = Color.White,
-            onBackground = Color(0xFFF2F2F2),
-            onSurface = Color(0xFFF2F2F2)
+            onBackground = Color(0xFFECEFF4),
+            onSurface = Color(0xFFECEFF4),
+            onSurfaceVariant = Color(0xFF9AA4B4)
         )
     } else {
         lightColorScheme(
             primary = primaryColor,
-            primaryContainer = primaryColor.copy(alpha = 0.16f),
-            onPrimaryContainer = Color(0xFF1C1C1E),
-            background = Color(0xFFF5F6F8),
+            secondary = MorandiSage,
+            primaryContainer = primaryColor.copy(alpha = 0.14f),
+            onPrimaryContainer = Color(0xFF2A2E34),
+            background = Color(0xFFF4F2EE),
             surface = Color.White,
-            surfaceVariant = Color(0xFFF0F2F5),
+            surfaceVariant = Color(0xFFEBE8E1),
+            outlineVariant = Color(0xFFE4E0D9),
             onPrimary = Color.White,
-            onBackground = Color(0xFF1C1C1E),
-            onSurface = Color(0xFF1C1C1E)
+            onBackground = Color(0xFF2A2E34),
+            onSurface = Color(0xFF2A2E34),
+            onSurfaceVariant = Color(0xFF7C8188)
         )
     }
 
+    val resolvedStatusColor = statusBarColor ?: colorScheme.background
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
-            window.statusBarColor = statusBarColor.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+            window.statusBarColor = resolvedStatusColor.toArgb()
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
         }
     }
 

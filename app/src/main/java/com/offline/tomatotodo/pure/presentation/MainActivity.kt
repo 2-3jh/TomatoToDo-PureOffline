@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,20 +20,29 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.List
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -40,17 +50,16 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -85,6 +94,10 @@ import com.offline.tomatotodo.pure.domain.model.TodoKind
 import com.offline.tomatotodo.pure.presentation.focus.FocusTimerScreen
 import com.offline.tomatotodo.pure.presentation.profile.ProfileAndToolsScreen
 import com.offline.tomatotodo.pure.presentation.stats.StatsAndCheckInScreen
+import com.offline.tomatotodo.pure.presentation.theme.MorandiClay
+import com.offline.tomatotodo.pure.presentation.theme.MorandiMistBlue
+import com.offline.tomatotodo.pure.presentation.theme.MorandiOat
+import com.offline.tomatotodo.pure.presentation.theme.MorandiSage
 import com.offline.tomatotodo.pure.presentation.theme.PresetSwatchColors
 import com.offline.tomatotodo.pure.presentation.theme.TomatoPureTheme
 import com.offline.tomatotodo.pure.presentation.todo.AddEditTodoDialog
@@ -105,7 +118,7 @@ class MainActivity : ComponentActivity() {
             TomatoPureTheme(
                 darkTheme = darkMode,
                 primaryColor = Color(themeColor),
-                statusBarColor = if (showFocusScreen) Color(0xFF0F2027) else Color(themeColor)
+                statusBarColor = if (showFocusScreen) Color(0xFF0F2027) else null
             ) {
                 TomatoPureMainScreen(
                     viewModel = todoViewModel,
@@ -152,6 +165,7 @@ fun TomatoPureMainScreen(
     val errorMsg by viewModel.errorMessage.collectAsState()
     val timerSnapshot by viewModel.timerController.snapshot.collectAsState()
     val mainBgSpec by container.resourceManager.mainBackgroundSpec.collectAsState()
+    val usePhotoTodoCards by container.resourceManager.usePhotoTodoCards.collectAsState()
     val darkMode by container.resourceManager.darkMode.collectAsState()
 
     if (showFocusScreen) {
@@ -170,7 +184,14 @@ fun TomatoPureMainScreen(
         }
     }
 
-    val tabTitles = listOf("待办", "待办集", "统计数据", "我的")
+    val tabTitles = listOf("待办", "待办集", "统计", "我的")
+    val pendingCount = remember(todos) { todos.count { !it.isCompletedToday } }
+    val tabSubtitles = listOf(
+        if (pendingCount > 0) "今日 $pendingCount 项待专注" else "今日清单已清零",
+        "共 ${collections.size} 个专注分组",
+        "专注数据与坚持轨迹",
+        "外观、同步与本地工具"
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (mainBgSpec != null) {
@@ -236,105 +257,195 @@ fun TomatoPureMainScreen(
 
         Scaffold(
             containerColor = if (mainBgSpec != null) Color.Transparent else MaterialTheme.colorScheme.background,
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            TopAppBar(
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    titleContentColor = Color.White,
-                    actionIconContentColor = Color.White
-                ),
-                title = {
-                    Text(tabTitles[selectedTab], fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                },
-                actions = {
-                    IconButton(onClick = { selectedTab = 2 }) {
-                        Icon(Icons.Default.Schedule, contentDescription = "未来倒计时 / 统计")
+            snackbarHost = {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier.padding(bottom = 86.dp)
+                )
+            },
+            topBar = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tabTitles[selectedTab],
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 26.sp,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                        Text(
+                            text = tabSubtitles[selectedTab],
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    IconButton(onClick = {
-                        if (selectedTab == 1) showAddCollectionDialog = true else showAddTodoDialog = true
-                    }) {
-                        Icon(Icons.Default.Add, contentDescription = "新建")
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable { selectedTab = 2 }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.Schedule,
+                                    contentDescription = "统计与倒计时",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    if (selectedTab == 1) showAddCollectionDialog = true else showAddTodoDialog = true
+                                }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Rounded.Add,
+                                    contentDescription = "新建",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
                     }
                 }
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Default.CheckCircle, null) },
-                    label = { Text("待办") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.Folder, null) },
-                    label = { Text("待办集") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Default.BarChart, null) },
-                    label = { Text("统计") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 3,
-                    onClick = { selectedTab = 3 },
-                    icon = { Icon(Icons.Default.Person, null) },
-                    label = { Text("我的") }
-                )
             }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (selectedTab) {
-                0 -> TodoListTab(
-                    todos = todos,
-                    onStartClick = { viewModel.startTodoFocus(it) { onShowFocusScreenChange(true) } },
-                    onLongPress = { actionCandidate = it }
-                )
-                1 -> CollectionListTab(
-                    collections = collections,
-                    onOpenDetail = { activeCollectionDetail = it },
-                    onSerialStart = { viewModel.startCollectionSerial(it) { onShowFocusScreenChange(true) } },
-                    onDelete = { viewModel.deleteCollection(it.id) }
-                )
-                2 -> StatsAndCheckInScreen(
-                    viewModel = viewModel,
-                    resourceManager = container.resourceManager,
-                    onShowMessage = { viewModel.showMessage(it) }
-                )
-                3 -> ProfileAndToolsScreen(
-                    container = container,
-                    onShowMessage = { viewModel.showMessage(it) }
-                )
-            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                when (selectedTab) {
+                    0 -> TodoListTab(
+                        todos = todos,
+                        usePhotoCards = usePhotoTodoCards,
+                        onStartClick = { viewModel.startTodoFocus(it) { onShowFocusScreenChange(true) } },
+                        onCompleteSwipe = { item ->
+                            viewModel.completeInstantTodo(item)
+                            viewModel.showMessage("已完成「${item.name.value}」")
+                        },
+                        onDeleteSwipe = { deleteCandidate = it },
+                        onLongPress = { actionCandidate = it }
+                    )
+                    1 -> CollectionListTab(
+                        collections = collections,
+                        onOpenDetail = { activeCollectionDetail = it },
+                        onSerialStart = { viewModel.startCollectionSerial(it) { onShowFocusScreenChange(true) } },
+                        onDelete = { viewModel.deleteCollection(it.id) }
+                    )
+                    2 -> StatsAndCheckInScreen(
+                        viewModel = viewModel,
+                        resourceManager = container.resourceManager,
+                        onShowMessage = { viewModel.showMessage(it) }
+                    )
+                    3 -> ProfileAndToolsScreen(
+                        container = container,
+                        onShowMessage = { viewModel.showMessage(it) }
+                    )
+                }
 
-            if (timerSnapshot.state != FocusSessionState.IDLE) {
-                val sec = (timerSnapshot.displayMillis / 1000L).coerceAtLeast(0L)
-                val timeStr = String.format("%02d:%02d", sec / 60L, sec % 60L)
+                if (timerSnapshot.state != FocusSessionState.IDLE) {
+                    val sec = (timerSnapshot.displayMillis / 1000L).coerceAtLeast(0L)
+                    val timeStr = String.format("%02d:%02d", sec / 60L, sec % 60L)
+                    Surface(
+                        color = MaterialTheme.colorScheme.primary,
+                        shape = RoundedCornerShape(24.dp),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = 92.dp)
+                            .clickable { onShowFocusScreenChange(true) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Rounded.Schedule, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = "${timerSnapshot.todoName.ifBlank { "专注中" }} · $timeStr（点击返回）",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+
+                // Floating Morandi Pill Navigation Bar
                 Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(24.dp),
-                    shadowElevation = 6.dp,
+                    shape = RoundedCornerShape(32.dp),
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
+                    shadowElevation = 8.dp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp)
-                        .clickable { onShowFocusScreenChange(true) }
+                        .navigationBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                        .fillMaxWidth()
                 ) {
-                    Text(
-                        text = "⏱ ${timerSnapshot.todoName.ifBlank { "专注中" }} · $timeStr（点击返回）",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                    val navItems = listOf(
+                        Triple("待办", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
+                        Triple("待办集", Icons.Rounded.Folder, Icons.Outlined.Folder),
+                        Triple("统计", Icons.Rounded.BarChart, Icons.Outlined.BarChart),
+                        Triple("我的", Icons.Rounded.Person, Icons.Outlined.Person)
                     )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        navItems.forEachIndexed { index, (label, activeIcon, inactiveIcon) ->
+                            val selected = selectedTab == index
+                            val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .clickable { selectedTab = index }
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (selected) activeIcon else inactiveIcon,
+                                        contentDescription = label,
+                                        tint = tint,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = tint
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -475,88 +586,246 @@ fun TomatoPureMainScreen(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun TodoListTab(
     todos: List<TodoItem>,
+    usePhotoCards: Boolean,
     onStartClick: (TodoItem) -> Unit,
+    onCompleteSwipe: (TodoItem) -> Unit,
+    onDeleteSwipe: (TodoItem) -> Unit,
     onLongPress: (TodoItem) -> Unit
 ) {
     if (todos.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("当前没有待办，点击右上角 + 创建一个吧", color = Color.Gray)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 84.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(
+                    Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.size(40.dp)
+                )
+                Text("当前没有待办，点击右上角 + 创建一个吧", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
+            }
         }
         return
     }
-    val cardShape = remember { RoundedCornerShape(12.dp) }
+    val cardShape = remember { RoundedCornerShape(18.dp) }
+    val photoShape = remember { RoundedCornerShape(16.dp) }
     val cardScrimBrush = remember {
         Brush.horizontalGradient(
             listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.25f))
         )
     }
+    val barPalette = remember { listOf(MorandiMistBlue, MorandiSage, MorandiClay, MorandiOat) }
+
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(todos, key = { it.id.value }, contentType = { "todo_card" }) { item ->
-            val bgRes = CARD_BG_DRAWABLES[item.cardBgResIndex.coerceIn(0, CARD_BG_DRAWABLES.lastIndex)]
-            Card(
-                shape = cardShape,
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(82.dp)
-                    .combinedClickable(
-                        onClick = { onStartClick(item) },
-                        onLongClick = { onLongPress(item) }
-                    )
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    Image(
-                        painter = painterResource(bgRes),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(cardScrimBrush)
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.name.value,
-                                color = Color.White,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                textDecoration = if (item.isCompletedToday) TextDecoration.LineThrough else TextDecoration.None
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = formatSubtitle(item),
-                                color = Color.White.copy(alpha = 0.9f),
-                                fontSize = 12.sp
-                            )
+        items(todos, key = { it.id.value }, contentType = { if (usePhotoCards) "photo_card" else "morandi_card" }) { item ->
+            val dismissState = rememberSwipeToDismissBoxState(
+                confirmValueChange = { value ->
+                    when (value) {
+                        SwipeToDismissBoxValue.StartToEnd -> {
+                            onCompleteSwipe(item)
+                            false
                         }
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.White.copy(alpha = 0.25f),
-                            modifier = Modifier.clickable { onStartClick(item) }
+                        SwipeToDismissBoxValue.EndToStart -> {
+                            onDeleteSwipe(item)
+                            false
+                        }
+                        SwipeToDismissBoxValue.Settled -> false
+                    }
+                }
+            )
+            val accentColor = when (item.priority) {
+                2 -> MorandiClay
+                1 -> MorandiOat
+                else -> barPalette[(item.cardBgResIndex.coerceAtLeast(0)) % barPalette.size]
+            }
+
+            SwipeToDismissBox(
+                state = dismissState,
+                backgroundContent = {
+                    val dir = dismissState.dismissDirection
+                    val bgColor = when (dir) {
+                        SwipeToDismissBoxValue.StartToEnd -> MorandiSage.copy(alpha = 0.22f)
+                        SwipeToDismissBoxValue.EndToStart -> MorandiClay.copy(alpha = 0.24f)
+                        else -> Color.Transparent
+                    }
+                    Surface(
+                        shape = if (usePhotoCards) photoShape else cardShape,
+                        color = bgColor,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 20.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = if (dir == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End
                         ) {
-                            Text(
-                                text = if (item.isCompletedToday) "已完成" else "开始",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            if (dir == SwipeToDismissBoxValue.StartToEnd) {
+                                Icon(Icons.Rounded.Check, contentDescription = "完成", tint = MorandiSage)
+                                Spacer(Modifier.width(6.dp))
+                                Text("标记完成", color = MorandiSage, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                            } else if (dir == SwipeToDismissBoxValue.EndToStart) {
+                                Text("删除", color = MorandiClay, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Spacer(Modifier.width(6.dp))
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "删除", tint = MorandiClay)
+                            }
+                        }
+                    }
+                }
+            ) {
+                if (usePhotoCards) {
+                    val bgRes = CARD_BG_DRAWABLES[item.cardBgResIndex.coerceIn(0, CARD_BG_DRAWABLES.lastIndex)]
+                    Card(
+                        shape = photoShape,
+                        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(82.dp)
+                            .combinedClickable(
+                                onClick = { onStartClick(item) },
+                                onLongClick = { onLongPress(item) }
                             )
+                    ) {
+                        Box(Modifier.fillMaxSize()) {
+                            Image(
+                                painter = painterResource(bgRes),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Box(modifier = Modifier.fillMaxSize().background(cardScrimBrush))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.name.value,
+                                        color = Color.White,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textDecoration = if (item.isCompletedToday) TextDecoration.LineThrough else TextDecoration.None
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = formatSubtitle(item),
+                                        color = Color.White.copy(alpha = 0.9f),
+                                        fontSize = 12.sp
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(16.dp),
+                                    color = Color.White.copy(alpha = 0.25f),
+                                    modifier = Modifier.clickable { onStartClick(item) }
+                                ) {
+                                    Text(
+                                        text = if (item.isCompletedToday) "已完成" else "开始",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Card(
+                        shape = cardShape,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+                        ),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .combinedClickable(
+                                onClick = { onStartClick(item) },
+                                onLongClick = { onLongPress(item) }
+                            )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(4.dp)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(if (item.isCompletedToday) MorandiSage.copy(alpha = 0.45f) else accentColor)
+                            )
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.name.value,
+                                    color = if (item.isCompletedToday) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textDecoration = if (item.isCompletedToday) TextDecoration.LineThrough else TextDecoration.None
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                ) {
+                                    Text(
+                                        text = formatSubtitle(item),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = if (item.isCompletedToday) {
+                                    MorandiSage.copy(alpha = 0.16f)
+                                } else {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                },
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .clickable { onStartClick(item) }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    if (!item.isCompletedToday) {
+                                        Icon(
+                                            Icons.Rounded.PlayArrow,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = if (item.isCompletedToday) "已完成" else "开始",
+                                        color = if (item.isCompletedToday) MorandiSage else MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -577,8 +846,8 @@ private fun formatSubtitle(item: TodoItem): String {
         TimingMode.NoTimer -> "不计时"
     }
     val pomoStr = when {
-        item.estimatedPomodoros > 0 -> " · ${item.completedPomodoros}/${item.estimatedPomodoros}🍅"
-        item.completedPomodoros > 0 -> " · ${item.completedPomodoros}🍅"
+        item.estimatedPomodoros > 0 -> " · ${item.completedPomodoros}/${item.estimatedPomodoros} 番茄"
+        item.completedPomodoros > 0 -> " · ${item.completedPomodoros} 番茄"
         else -> ""
     }
     val kindStr = when (val k = item.kind) {
@@ -600,19 +869,27 @@ private fun CollectionListTab(
     onDelete: (TodoCollection) -> Unit
 ) {
     if (collections.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text("暂无待办集，点击右上角 + 创建待办集", color = Color.Gray)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(bottom = 84.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("暂无待办集，点击右上角 + 创建待办集", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
         return
     }
     LazyColumn(
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(collections, key = { it.id.value }) { col ->
+        items(collections, key = { it.id.value }, contentType = { "collection_card" }) { col ->
+            val accent = Color(col.colorArgb)
             Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(col.colorArgb)),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { onOpenDetail(col) }
@@ -620,26 +897,50 @@ private fun CollectionListTab(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
-                        Text(col.name.value, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            if (col.serialExecution) "连续执行已开启" else "普通分组",
-                            color = Color.White.copy(alpha = 0.85f),
-                            fontSize = 12.sp
-                        )
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(accent.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Folder, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text(col.name.value, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (col.serialExecution) "连续执行已开启" else "普通分组",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
-                    Row {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         if (col.serialExecution) {
-                            TextButton(onClick = { onSerialStart(col) }) {
-                                Text("连续执行", color = Color.White)
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { onSerialStart(col) }
+                            ) {
+                                Text(
+                                    "连续执行",
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
                             }
                         }
-                        TextButton(onClick = { onDelete(col) }) {
-                            Text("删除", color = Color.White)
+                        IconButton(onClick = { onDelete(col) }) {
+                            Icon(Icons.Rounded.DeleteOutline, contentDescription = "删除", tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
