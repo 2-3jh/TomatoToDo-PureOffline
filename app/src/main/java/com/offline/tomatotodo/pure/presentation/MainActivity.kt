@@ -450,7 +450,6 @@ fun TomatoPureMainScreen(
             }
         }
     }
-    }
 
     if (showAddTodoDialog) {
         AddEditTodoDialog(
