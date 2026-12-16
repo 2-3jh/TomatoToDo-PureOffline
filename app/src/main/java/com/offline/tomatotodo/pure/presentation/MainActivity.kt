@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -83,9 +84,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -382,6 +385,8 @@ fun TomatoPureMainScreen(
                     )
                     1 -> CollectionListTab(
                         collections = collections,
+                        hasWallpaper = mainBgSpec != null,
+                        darkMode = darkMode,
                         onOpenDetail = { activeCollectionDetail = it },
                         onSerialStart = { viewModel.startCollectionSerial(it) { onShowFocusScreenChange(true) } },
                         onDelete = { viewModel.deleteCollection(it.id) }
@@ -430,28 +435,44 @@ fun TomatoPureMainScreen(
                 val navShape = RoundedCornerShape(34.dp)
                 val navGlassFill = if (darkMode) {
                     Brush.verticalGradient(
-                        listOf(Color(0xFF283248).copy(alpha = 0.72f), Color(0xFF161C2B).copy(alpha = 0.58f))
+                        listOf(
+                            Color(0xFF232B3B).copy(alpha = if (mainBgSpec != null) 0.78f else 0.94f),
+                            Color(0xFF151A26).copy(alpha = if (mainBgSpec != null) 0.68f else 0.88f)
+                        )
                     )
                 } else {
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = if (mainBgSpec != null) 0.62f else 0.90f),
-                            Color.White.copy(alpha = if (mainBgSpec != null) 0.36f else 0.76f)
+                            Color.White.copy(alpha = if (mainBgSpec != null) 0.74f else 0.96f),
+                            Color.White.copy(alpha = if (mainBgSpec != null) 0.54f else 0.88f)
                         )
                     )
                 }
-                val navGlassRim = Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(alpha = if (darkMode) 0.34f else 0.95f),
-                        Color.White.copy(alpha = if (darkMode) 0.10f else 0.28f),
-                        Color.White.copy(alpha = if (darkMode) 0.24f else 0.72f)
+                val navGlassRim = when {
+                    darkMode -> Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.30f),
+                            Color.White.copy(alpha = 0.09f),
+                            Color.White.copy(alpha = 0.22f)
+                        )
                     )
-                )
-                Surface(
-                    shape = navShape,
-                    color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, navGlassRim),
-                    shadowElevation = 6.dp,
+                    mainBgSpec != null -> Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.92f),
+                            Color.White.copy(alpha = 0.32f),
+                            Color.White.copy(alpha = 0.74f)
+                        )
+                    )
+                    else -> Brush.linearGradient(
+                        listOf(
+                            Color(0xFFDCDFE6),
+                            Color(0xFFE7E9EE),
+                            Color(0xFFDCDFE6)
+                        )
+                    )
+                }
+                // Pure clipped Box avoids Surface shadowElevation bleeding through translucent glass
+                Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
@@ -459,14 +480,7 @@ fun TomatoPureMainScreen(
                         .fillMaxWidth()
                         .clip(navShape)
                         .background(navGlassFill)
-                        .drawBehind {
-                            drawRoundRect(
-                                color = Color.White.copy(alpha = if (darkMode) 0.10f else 0.45f),
-                                topLeft = Offset(size.width * 0.06f, 1.dp.toPx()),
-                                size = androidx.compose.ui.geometry.Size(size.width * 0.88f, 1.5.dp.toPx()),
-                                cornerRadius = CornerRadius(4f, 4f)
-                            )
-                        }
+                        .border(1.1.dp, navGlassRim, navShape)
                 ) {
                     val navItems = listOf(
                         Triple("待办", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
@@ -486,24 +500,33 @@ fun TomatoPureMainScreen(
                             val tint = if (selected) {
                                 MaterialTheme.colorScheme.primary
                             } else if (darkMode) {
-                                Color(0xFFD0D6E2)
+                                Color(0xFFE0E5F0)
                             } else {
-                                Color(0xFF4A505A)
+                                Color(0xFF2D333C)
                             }
-                            val activePillFill = if (darkMode) {
-                                Color.White.copy(alpha = 0.14f)
-                            } else {
-                                Color.White.copy(alpha = if (mainBgSpec != null) 0.68f else 0.92f)
+                            val activePillFill = when {
+                                darkMode -> Color.White.copy(alpha = 0.18f)
+                                mainBgSpec != null -> Color.White.copy(alpha = 0.86f)
+                                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                             }
-                            Surface(
-                                shape = RoundedCornerShape(24.dp),
-                                color = if (selected) activePillFill else Color.Transparent,
-                                border = if (selected) {
-                                    BorderStroke(0.8.dp, Color.White.copy(alpha = if (darkMode) 0.25f else 0.85f))
-                                } else null,
+                            val activePillBorder = when {
+                                darkMode -> Color.White.copy(alpha = 0.30f)
+                                mainBgSpec != null -> Color.White.copy(alpha = 0.95f)
+                                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.24f)
+                            }
+                            val pillShape = RoundedCornerShape(24.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(24.dp))
+                                    .clip(pillShape)
+                                    .then(
+                                        if (selected) {
+                                            Modifier
+                                                .background(activePillFill)
+                                                .border(0.8.dp, activePillBorder, pillShape)
+                                        } else Modifier
+                                    )
                                     .clickable { selectedTab = index }
                             ) {
                                 Column(
@@ -520,7 +543,7 @@ fun TomatoPureMainScreen(
                                     Text(
                                         text = label,
                                         fontSize = 11.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                                         color = tint
                                     )
                                 }
@@ -679,22 +702,13 @@ private fun TodoListTab(
     onLongPress: (TodoItem) -> Unit
 ) {
     if (todos.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = 84.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(
-                    Icons.Outlined.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.size(40.dp)
-                )
-                Text("当前没有待办，点击右上角 + 创建一个吧", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-            }
-        }
+        EmptyStateGlassCard(
+            icon = Icons.Outlined.CheckCircle,
+            title = "当前没有待办",
+            subtitle = "点击右上角 + 创建一个吧",
+            hasWallpaper = hasWallpaper,
+            darkMode = darkMode
+        )
         return
     }
     val cardShape = remember { RoundedCornerShape(22.dp) }
@@ -708,8 +722,8 @@ private fun TodoListTab(
         if (darkMode) {
             Brush.verticalGradient(
                 listOf(
-                    Color(0xFF283248).copy(alpha = if (hasWallpaper) 0.66f else 0.90f),
-                    Color(0xFF182032).copy(alpha = if (hasWallpaper) 0.50f else 0.80f)
+                    Color(0xFF283248).copy(alpha = if (hasWallpaper) 0.74f else 0.92f),
+                    Color(0xFF182032).copy(alpha = if (hasWallpaper) 0.58f else 0.84f)
                 )
             )
         } else {
@@ -1008,21 +1022,98 @@ private fun formatSubtitle(item: TodoItem): String {
 }
 
 @Composable
+private fun EmptyStateGlassCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    hasWallpaper: Boolean,
+    darkMode: Boolean
+) {
+    val cardShape = RoundedCornerShape(24.dp)
+    val fillBrush = if (darkMode) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xFF232B3B).copy(alpha = if (hasWallpaper) 0.76f else 0.92f),
+                Color(0xFF161B27).copy(alpha = if (hasWallpaper) 0.64f else 0.86f)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color.White.copy(alpha = if (hasWallpaper) 0.78f else 0.96f),
+                Color.White.copy(alpha = if (hasWallpaper) 0.60f else 0.88f)
+            )
+        )
+    }
+    val borderBrush = if (darkMode) {
+        Brush.linearGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.12f)))
+    } else {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = if (hasWallpaper) 0.92f else 0.95f),
+                if (hasWallpaper) Color.White.copy(alpha = 0.45f) else Color(0xFFDCDFE6)
+            )
+        )
+    }
+    val titleColor = if (darkMode) Color(0xFFF1F4F9) else Color(0xFF1F242D)
+    val subtitleColor = if (darkMode) Color(0xFFC2CAD8) else Color(0xFF525A66)
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 28.dp, vertical = 24.dp)
+            .padding(bottom = 84.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier
+                .clip(cardShape)
+                .background(fillBrush)
+                .border(1.1.dp, borderBrush, cardShape)
+                .padding(horizontal = 28.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(36.dp)
+            )
+            Text(
+                text = title,
+                color = titleColor,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = subtitle,
+                color = subtitleColor,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
 private fun CollectionListTab(
     collections: List<TodoCollection>,
+    hasWallpaper: Boolean,
+    darkMode: Boolean,
     onOpenDetail: (TodoCollection) -> Unit,
     onSerialStart: (TodoCollection) -> Unit,
     onDelete: (TodoCollection) -> Unit
 ) {
     if (collections.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(bottom = 84.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text("暂无待办集，点击右上角 + 创建待办集", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
-        }
+        EmptyStateGlassCard(
+            icon = Icons.Outlined.Folder,
+            title = "暂无待办集",
+            subtitle = "点击右上角 + 创建待办集",
+            hasWallpaper = hasWallpaper,
+            darkMode = darkMode
+        )
         return
     }
     LazyColumn(
