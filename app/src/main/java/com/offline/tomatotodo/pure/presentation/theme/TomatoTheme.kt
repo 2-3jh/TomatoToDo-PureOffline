@@ -69,13 +69,15 @@ fun TomatoPureTheme(
         )
     }
 
-    val resolvedStatusColor = statusBarColor ?: colorScheme.background
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
-            window.statusBarColor = resolvedStatusColor.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            window.statusBarColor = Color.Transparent.toArgb()
+            window.navigationBarColor = Color.Transparent.toArgb()
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !darkTheme && statusBarColor == null
+            controller.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 

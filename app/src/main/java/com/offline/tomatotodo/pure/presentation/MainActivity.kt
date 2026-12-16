@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,7 +43,12 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.core.view.WindowCompat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -110,6 +116,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         val container = (application as TomatoPureApp).container
         setContent {
             val themeColor by container.resourceManager.themeColorArgb.collectAsState()
@@ -248,14 +255,32 @@ fun TomatoPureMainScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        if (darkMode) Color.Black.copy(alpha = 0.55f)
-                        else Color.White.copy(alpha = 0.35f)
+                        if (darkMode) Color.Black.copy(alpha = 0.50f)
+                        else Color.White.copy(alpha = 0.28f)
+                    )
+            )
+            // Soft top mist readability gradient under status bar & header
+            val topScrimBase = if (darkMode) Color(0xFF0E131E) else Color(0xFFF4F2EE)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(175.dp)
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                topScrimBase.copy(alpha = 0.82f),
+                                topScrimBase.copy(alpha = 0.45f),
+                                Color.Transparent
+                            )
+                        )
                     )
             )
             }
         }
 
         Scaffold(
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             containerColor = if (mainBgSpec != null) Color.Transparent else MaterialTheme.colorScheme.background,
             snackbarHost = {
                 SnackbarHost(
@@ -282,13 +307,20 @@ fun TomatoPureMainScreen(
                         Text(
                             text = tabSubtitles[selectedTab],
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.68f)
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f),
+                            color = if (mainBgSpec != null) {
+                                if (darkMode) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.65f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
+                            },
+                            border = if (mainBgSpec != null) {
+                                BorderStroke(1.dp, Color.White.copy(alpha = if (darkMode) 0.22f else 0.8f))
+                            } else null,
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
@@ -335,10 +367,15 @@ fun TomatoPureMainScreen(
                     0 -> TodoListTab(
                         todos = todos,
                         usePhotoCards = usePhotoTodoCards,
+                        hasWallpaper = mainBgSpec != null,
+                        darkMode = darkMode,
                         onStartClick = { viewModel.startTodoFocus(it) { onShowFocusScreenChange(true) } },
                         onCompleteSwipe = { item ->
-                            viewModel.completeInstantTodo(item)
-                            viewModel.showMessage("已完成「${item.name.value}」")
+                            viewModel.toggleTodoCompletion(item) { nowCompleted ->
+                                viewModel.showMessage(
+                                    if (nowCompleted) "已完成「${item.name.value}」" else "已恢复未完成「${item.name.value}」"
+                                )
+                            }
                         },
                         onDeleteSwipe = { deleteCandidate = it },
                         onLongPress = { actionCandidate = it }
@@ -389,17 +426,47 @@ fun TomatoPureMainScreen(
                     }
                 }
 
-                // Floating Morandi Pill Navigation Bar
+                // Floating Liquid Glass Pill Navigation Bar
+                val navShape = RoundedCornerShape(34.dp)
+                val navGlassFill = if (darkMode) {
+                    Brush.verticalGradient(
+                        listOf(Color(0xFF283248).copy(alpha = 0.72f), Color(0xFF161C2B).copy(alpha = 0.58f))
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (mainBgSpec != null) 0.62f else 0.90f),
+                            Color.White.copy(alpha = if (mainBgSpec != null) 0.36f else 0.76f)
+                        )
+                    )
+                }
+                val navGlassRim = Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(alpha = if (darkMode) 0.34f else 0.95f),
+                        Color.White.copy(alpha = if (darkMode) 0.10f else 0.28f),
+                        Color.White.copy(alpha = if (darkMode) 0.24f else 0.72f)
+                    )
+                )
                 Surface(
-                    shape = RoundedCornerShape(32.dp),
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f)),
-                    shadowElevation = 8.dp,
+                    shape = navShape,
+                    color = Color.Transparent,
+                    border = BorderStroke(1.2.dp, navGlassRim),
+                    shadowElevation = 6.dp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
                         .padding(horizontal = 18.dp, vertical = 14.dp)
                         .fillMaxWidth()
+                        .clip(navShape)
+                        .background(navGlassFill)
+                        .drawBehind {
+                            drawRoundRect(
+                                color = Color.White.copy(alpha = if (darkMode) 0.10f else 0.45f),
+                                topLeft = Offset(size.width * 0.06f, 1.dp.toPx()),
+                                size = androidx.compose.ui.geometry.Size(size.width * 0.88f, 1.5.dp.toPx()),
+                                cornerRadius = CornerRadius(4f, 4f)
+                            )
+                        }
                 ) {
                     val navItems = listOf(
                         Triple("待办", Icons.Rounded.CheckCircle, Icons.Outlined.CheckCircle),
@@ -416,13 +483,27 @@ fun TomatoPureMainScreen(
                     ) {
                         navItems.forEachIndexed { index, (label, activeIcon, inactiveIcon) ->
                             val selected = selectedTab == index
-                            val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            val tint = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else if (darkMode) {
+                                Color(0xFFD0D6E2)
+                            } else {
+                                Color(0xFF4A505A)
+                            }
+                            val activePillFill = if (darkMode) {
+                                Color.White.copy(alpha = 0.14f)
+                            } else {
+                                Color.White.copy(alpha = if (mainBgSpec != null) 0.68f else 0.92f)
+                            }
                             Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                                shape = RoundedCornerShape(24.dp),
+                                color = if (selected) activePillFill else Color.Transparent,
+                                border = if (selected) {
+                                    BorderStroke(0.8.dp, Color.White.copy(alpha = if (darkMode) 0.25f else 0.85f))
+                                } else null,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(22.dp))
+                                    .clip(RoundedCornerShape(24.dp))
                                     .clickable { selectedTab = index }
                             ) {
                                 Column(
@@ -590,6 +671,8 @@ fun TomatoPureMainScreen(
 private fun TodoListTab(
     todos: List<TodoItem>,
     usePhotoCards: Boolean,
+    hasWallpaper: Boolean,
+    darkMode: Boolean,
     onStartClick: (TodoItem) -> Unit,
     onCompleteSwipe: (TodoItem) -> Unit,
     onDeleteSwipe: (TodoItem) -> Unit,
@@ -614,11 +697,37 @@ private fun TodoListTab(
         }
         return
     }
-    val cardShape = remember { RoundedCornerShape(18.dp) }
+    val cardShape = remember { RoundedCornerShape(22.dp) }
     val photoShape = remember { RoundedCornerShape(16.dp) }
     val cardScrimBrush = remember {
         Brush.horizontalGradient(
             listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.25f))
+        )
+    }
+    val liquidGlassFill = remember(hasWallpaper, darkMode) {
+        if (darkMode) {
+            Brush.verticalGradient(
+                listOf(
+                    Color(0xFF283248).copy(alpha = if (hasWallpaper) 0.66f else 0.90f),
+                    Color(0xFF182032).copy(alpha = if (hasWallpaper) 0.50f else 0.80f)
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(
+                    Color.White.copy(alpha = if (hasWallpaper) 0.62f else 0.94f),
+                    Color.White.copy(alpha = if (hasWallpaper) 0.36f else 0.82f)
+                )
+            )
+        }
+    }
+    val liquidGlassRim = remember(darkMode) {
+        Brush.linearGradient(
+            listOf(
+                Color.White.copy(alpha = if (darkMode) 0.36f else 0.96f),
+                Color.White.copy(alpha = if (darkMode) 0.08f else 0.26f),
+                Color.White.copy(alpha = if (darkMode) 0.24f else 0.72f)
+            )
         )
     }
     val barPalette = remember { listOf(MorandiMistBlue, MorandiSage, MorandiClay, MorandiOat) }
@@ -627,7 +736,7 @@ private fun TodoListTab(
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(todos, key = { it.id.value }, contentType = { if (usePhotoCards) "photo_card" else "morandi_card" }) { item ->
+        items(todos, key = { it.id.value }, contentType = { if (usePhotoCards) "photo_card" else "liquid_card" }) { item ->
             val dismissState = rememberSwipeToDismissBoxState(
                 confirmValueChange = { value ->
                     when (value) {
@@ -653,8 +762,9 @@ private fun TodoListTab(
                 state = dismissState,
                 backgroundContent = {
                     val dir = dismissState.dismissDirection
+                    val rightColor = if (item.isCompletedToday) MorandiOat else MorandiSage
                     val bgColor = when (dir) {
-                        SwipeToDismissBoxValue.StartToEnd -> MorandiSage.copy(alpha = 0.22f)
+                        SwipeToDismissBoxValue.StartToEnd -> rightColor.copy(alpha = 0.24f)
                         SwipeToDismissBoxValue.EndToStart -> MorandiClay.copy(alpha = 0.24f)
                         else -> Color.Transparent
                     }
@@ -671,9 +781,18 @@ private fun TodoListTab(
                             horizontalArrangement = if (dir == SwipeToDismissBoxValue.StartToEnd) Arrangement.Start else Arrangement.End
                         ) {
                             if (dir == SwipeToDismissBoxValue.StartToEnd) {
-                                Icon(Icons.Rounded.Check, contentDescription = "完成", tint = MorandiSage)
+                                Icon(
+                                    imageVector = if (item.isCompletedToday) Icons.Rounded.Refresh else Icons.Rounded.Check,
+                                    contentDescription = if (item.isCompletedToday) "恢复未完成" else "完成",
+                                    tint = rightColor
+                                )
                                 Spacer(Modifier.width(6.dp))
-                                Text("标记完成", color = MorandiSage, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text(
+                                    text = if (item.isCompletedToday) "恢复未完成" else "标记完成",
+                                    color = rightColor,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.sp
+                                )
                             } else if (dir == SwipeToDismissBoxValue.EndToStart) {
                                 Text("删除", color = MorandiClay, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                 Spacer(Modifier.width(6.dp))
@@ -743,15 +862,23 @@ private fun TodoListTab(
                         }
                     }
                 } else {
-                    Card(
+                    Surface(
                         shape = cardShape,
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
-                        ),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        color = Color.Transparent,
+                        border = BorderStroke(1.2.dp, liquidGlassRim),
+                        shadowElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(cardShape)
+                            .background(liquidGlassFill)
+                            .drawBehind {
+                                drawRoundRect(
+                                    color = Color.White.copy(alpha = if (darkMode) 0.12f else 0.55f),
+                                    topLeft = Offset(size.width * 0.05f, 1.dp.toPx()),
+                                    size = androidx.compose.ui.geometry.Size(size.width * 0.90f, 1.5.dp.toPx()),
+                                    cornerRadius = CornerRadius(4f, 4f)
+                                )
+                            }
                             .combinedClickable(
                                 onClick = { onStartClick(item) },
                                 onLongClick = { onLongPress(item) }
@@ -768,25 +895,34 @@ private fun TodoListTab(
                                     .width(4.dp)
                                     .height(40.dp)
                                     .clip(RoundedCornerShape(4.dp))
-                                    .background(if (item.isCompletedToday) MorandiSage.copy(alpha = 0.45f) else accentColor)
+                                    .background(if (item.isCompletedToday) MorandiSage.copy(alpha = 0.65f) else accentColor)
                             )
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.name.value,
-                                    color = if (item.isCompletedToday) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                                    color = if (item.isCompletedToday) {
+                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.52f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                    },
                                     fontSize = 16.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     textDecoration = if (item.isCompletedToday) TextDecoration.LineThrough else TextDecoration.None
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = if (darkMode) {
+                                        Color.White.copy(alpha = 0.12f)
+                                    } else {
+                                        Color.White.copy(alpha = if (hasWallpaper) 0.55f else 0.72f)
+                                    },
+                                    border = BorderStroke(0.6.dp, Color.White.copy(alpha = if (darkMode) 0.16f else 0.75f))
                                 ) {
                                     Text(
                                         text = formatSubtitle(item),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                                         fontSize = 11.sp,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
@@ -796,10 +932,17 @@ private fun TodoListTab(
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
                                 color = if (item.isCompletedToday) {
-                                    MorandiSage.copy(alpha = 0.16f)
+                                    MorandiSage.copy(alpha = if (darkMode) 0.28f else 0.22f)
+                                } else if (darkMode) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
                                 } else {
-                                    MaterialTheme.colorScheme.primaryContainer
+                                    Color.White.copy(alpha = if (hasWallpaper) 0.68f else 0.90f)
                                 },
+                                border = BorderStroke(
+                                    0.8.dp,
+                                    if (item.isCompletedToday) MorandiSage.copy(alpha = 0.45f)
+                                    else Color.White.copy(alpha = if (darkMode) 0.25f else 0.85f)
+                                ),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(18.dp))
                                     .clickable { onStartClick(item) }
@@ -819,7 +962,11 @@ private fun TodoListTab(
                                     }
                                     Text(
                                         text = if (item.isCompletedToday) "已完成" else "开始",
-                                        color = if (item.isCompletedToday) MorandiSage else MaterialTheme.colorScheme.primary,
+                                        color = if (item.isCompletedToday) {
+                                            if (darkMode) Color(0xFFB3DBC7) else Color(0xFF3E6F59)
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 12.sp
                                     )

@@ -154,6 +154,28 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    fun toggleTodoCompletion(item: TodoItem, onDone: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            if (item.isCompletedToday) {
+                container.todoRepository.update(item.copy(isCompletedToday = false))
+                onDone(false)
+            } else {
+                val now = container.clockProvider.nowMillis()
+                val durationMs = when (val mode = item.timingMode) {
+                    is TimingMode.Countdown -> mode.minutes * 60_000L
+                    TimingMode.CountUp -> 25 * 60_000L
+                    TimingMode.NoTimer -> 0L
+                }
+                container.completeFocusUseCase(
+                    todoId = item.id,
+                    startedAtMillis = now - durationMs,
+                    endedAtMillis = now
+                )
+                onDone(true)
+            }
+        }
+    }
+
     fun observeTodosInCollection(collectionId: CollectionId) =
         container.todoRepository.observeTodosByCollection(collectionId)
 
