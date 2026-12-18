@@ -22,6 +22,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -69,6 +70,7 @@ import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -102,6 +104,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -125,6 +128,7 @@ import com.offline.tomatotodo.pure.infrastructure.importexport.LocalResourceAndB
 import com.offline.tomatotodo.pure.infrastructure.timer.AudioScenePreset
 import com.offline.tomatotodo.pure.infrastructure.timer.FocusTimerController
 import java.io.File
+import kotlin.math.roundToInt
 
 private val CLOCK_COLOR_SWATCHES = listOf(
     0xFFFFFFFF.toInt(), // 纯白
@@ -358,7 +362,7 @@ fun FocusTimerScreen(
                 contentAlignment = Alignment.Center
             ) {
                 val standbyScale = (clockScale * if (currentlyLandscape) 1.28f else 1.12f).coerceIn(0.6f, 1.9f)
-                Box(modifier = Modifier.graphicsLayer(scaleX = standbyScale, scaleY = standbyScale)) {
+                ScaledClockBox(scale = standbyScale) {
                     FocusClockFace(
                         style = clockStyle,
                         displayMillis = snapshot.displayMillis,
@@ -393,7 +397,7 @@ fun FocusTimerScreen(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Box(modifier = Modifier.graphicsLayer(scaleX = clockScale, scaleY = clockScale)) {
+                    ScaledClockBox(scale = clockScale) {
                         FocusClockFace(
                             style = clockStyle,
                             displayMillis = snapshot.displayMillis,
@@ -502,15 +506,19 @@ fun FocusTimerScreen(
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.pointerInput(clockScale) {
-                        detectTransformGestures { _, _, zoom, _ ->
-                            if (zoom != 1f) {
-                                controller.selectClockScale((clockScale * zoom).coerceIn(0.6f, 1.6f))
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .pointerInput(clockScale) {
+                            detectTransformGestures { _, _, zoom, _ ->
+                                if (zoom != 1f) {
+                                    controller.selectClockScale((clockScale * zoom).coerceIn(0.6f, 1.6f))
+                                }
                             }
                         }
-                    }
                 ) {
-                    Box(modifier = Modifier.graphicsLayer(scaleX = clockScale, scaleY = clockScale)) {
+                    ScaledClockBox(scale = clockScale) {
                         FocusClockFace(
                             style = clockStyle,
                             displayMillis = snapshot.displayMillis,
@@ -522,11 +530,11 @@ fun FocusTimerScreen(
                         )
                     }
                     if (snapshot.remainingQueueCount > 0) {
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
                         QueueBadge(snapshot.remainingQueueCount)
                     }
                     if (snapshot.state == FocusSessionState.RESTING) {
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(14.dp))
                         SkipRestButton { controller.skipRest() }
                     }
                 }
@@ -903,8 +911,45 @@ private fun QueueBadge(remainingCount: Int) {
 }
 
 @Composable
+private fun ScaledClockBox(
+    scale: Float,
+    content: @Composable () -> Unit
+) {
+    // Scale visually while also reserving the true scaled bounds so zoomed clocks never overlap adjacent buttons.
+    Box(
+        modifier = Modifier.layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            val maxScaleW = if (constraints.hasBoundedWidth && placeable.width > 0) {
+                constraints.maxWidth.toFloat() / placeable.width
+            } else scale
+            val maxScaleH = if (constraints.hasBoundedHeight && placeable.height > 0) {
+                constraints.maxHeight.toFloat() / placeable.height
+            } else scale
+            val effectiveScale = minOf(scale, maxScaleW, maxScaleH).coerceAtLeast(0.4f)
+            val scaledWidth = (placeable.width * effectiveScale).roundToInt()
+            val scaledHeight = (placeable.height * effectiveScale).roundToInt()
+            layout(scaledWidth, scaledHeight) {
+                val x = (scaledWidth - placeable.width) / 2
+                val y = (scaledHeight - placeable.height) / 2
+                placeable.placeRelativeWithLayer(x, y) {
+                    scaleX = effectiveScale
+                    scaleY = effectiveScale
+                }
+            }
+        },
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+@Composable
 private fun SkipRestButton(onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick) {
+    OutlinedButton(
+        onClick = onClick,
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.Black.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
+    ) {
         Icon(Icons.Default.SkipNext, null, tint = Color.White)
         Spacer(Modifier.width(6.dp))
         Text("跳过休息", color = Color.White)

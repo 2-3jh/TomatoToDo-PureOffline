@@ -2,6 +2,7 @@ package com.offline.tomatotodo.pure.infrastructure.sync
 
 import android.app.Application
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -10,7 +11,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.offline.tomatotodo.pure.application.importexport.BackupCodec
 import com.offline.tomatotodo.pure.application.importexport.BackupPayload
 import com.offline.tomatotodo.pure.domain.model.CollectionId
+import com.offline.tomatotodo.pure.domain.model.FutureEvent
 import com.offline.tomatotodo.pure.domain.model.TodoId
+import org.json.JSONObject
 import com.offline.tomatotodo.pure.domain.port.CollectionRepository
 import com.offline.tomatotodo.pure.domain.port.FocusRecordRepository
 import com.offline.tomatotodo.pure.domain.port.FutureEventRepository
@@ -85,6 +88,48 @@ class WebDavSyncManager(
         val AUTO_SYNC = booleanPreferencesKey("webdav_auto_sync")
         val LAST_SYNC_MILLIS = longPreferencesKey("webdav_last_sync_millis")
         val LAST_SYNC_STATUS = stringPreferencesKey("webdav_last_sync_status")
+        val TOMBSTONE_TODOS = stringPreferencesKey("webdav_tombstone_todos")
+        val TOMBSTONE_COLLECTIONS = stringPreferencesKey("webdav_tombstone_collections")
+        val TOMBSTONE_EVENTS = stringPreferencesKey("webdav_tombstone_events")
+    }
+
+    suspend fun recordTodoDeleted(name: String, deletedAtMillis: Long = System.currentTimeMillis()) {
+        if (name.isBlank()) return
+        updateTombstoneMap(Keys.TOMBSTONE_TODOS) { map ->
+            map[name] = maxOf(map[name] ?: 0L, deletedAtMillis)
+        }
+    }
+
+    suspend fun clearTodoDeleted(name: String) {
+        if (name.isBlank()) return
+        updateTombstoneMap(Keys.TOMBSTONE_TODOS) { it.remove(name) }
+    }
+
+    suspend fun recordCollectionDeleted(name: String, deletedAtMillis: Long = System.currentTimeMillis()) {
+        if (name.isBlank()) return
+        updateTombstoneMap(Keys.TOMBSTONE_COLLECTIONS) { map ->
+            map[name] = maxOf(map[name] ?: 0L, deletedAtMillis)
+        }
+    }
+
+    suspend fun clearCollectionDeleted(name: String) {
+        if (name.isBlank()) return
+        updateTombstoneMap(Keys.TOMBSTONE_COLLECTIONS) { it.remove(name) }
+    }
+
+    suspend fun recordEventDeleted(
+        event: FutureEvent,
+        deletedAtMillis: Long = System.currentTimeMillis()
+    ) {
+        val key = eventKey(event)
+        updateTombstoneMap(Keys.TOMBSTONE_EVENTS) { map ->
+            map[key] = maxOf(map[key] ?: 0L, deletedAtMillis)
+        }
+    }
+
+    suspend fun clearEventDeleted(title: String, targetEpochDay: Long, repeatCycleName: String) {
+        val key = "${title.trim()}|$targetEpochDay|$repeatCycleName"
+        updateTombstoneMap(Keys.TOMBSTONE_EVENTS) { it.remove(key) }
     }
 
     val config: StateFlow<WebDavConfig> = app.webDavDataStore.data
@@ -242,11 +287,16 @@ class WebDavSyncManager(
     }
 
     private suspend fun uploadLocalPayload(remoteUrl: String, auth: String): String {
+        val prefs = app.webDavDataStore.data.first()
+        val now = System.currentTimeMillis()
         val payload = BackupPayload(
             todos = todoRepository.getAllTodos(),
             collections = collectionRepository.observeCollections().first(),
             records = focusRecordRepository.observeAll().first(),
-            futureEvents = futureEventRepository.observeAll().first()
+            futureEvents = futureEventRepository.observeAll().first(),
+            deletedTodos = pruneTombstones(decodeTombstones(prefs[Keys.TOMBSTONE_TODOS]), now),
+            deletedCollections = pruneTombstones(decodeTombstones(prefs[Keys.TOMBSTONE_COLLECTIONS]), now),
+            deletedEvents = pruneTombstones(decodeTombstones(prefs[Keys.TOMBSTONE_EVENTS]), now)
         )
         val json = BackupCodec.encodeBackupJson(payload)
         val zipBytes = ByteArrayOutputStream().use { baos ->
@@ -324,9 +374,58 @@ class WebDavSyncManager(
     }
 
     private suspend fun mergePayloadIntoLocal(payload: BackupPayload): String {
+        val prefs = app.webDavDataStore.data.first()
+        val now = System.currentTimeMillis()
+        val lastSyncMillis = prefs[Keys.LAST_SYNC_MILLIS] ?: 0L
+
+        val mergedDeletedTodos = mergeTombstones(
+            decodeTombstones(prefs[Keys.TOMBSTONE_TODOS]),
+            payload.deletedTodos,
+            now
+        )
+        val mergedDeletedCols = mergeTombstones(
+            decodeTombstones(prefs[Keys.TOMBSTONE_COLLECTIONS]),
+            payload.deletedCollections,
+            now
+        )
+        val mergedDeletedEvents = mergeTombstones(
+            decodeTombstones(prefs[Keys.TOMBSTONE_EVENTS]),
+            payload.deletedEvents,
+            now
+        )
+
+        var deletedLocalTodos = 0
+        todoRepository.getAllTodos().forEach { localTodo ->
+            val delAt = mergedDeletedTodos[localTodo.name.value]
+            if (delAt != null) {
+                if (localTodo.createdAtMillis <= delAt) {
+                    todoRepository.delete(localTodo.id)
+                    deletedLocalTodos++
+                } else {
+                    mergedDeletedTodos.remove(localTodo.name.value)
+                }
+            }
+        }
+
+        collectionRepository.observeCollections().first().forEach { localCol ->
+            val remoteDelAt = payload.deletedCollections[localCol.name.value]
+            if (remoteDelAt != null && (lastSyncMillis == 0L || remoteDelAt > lastSyncMillis)) {
+                collectionRepository.delete(localCol.id)
+            }
+        }
+
+        futureEventRepository.observeAll().first().forEach { localEvent ->
+            val remoteDelAt = payload.deletedEvents[eventKey(localEvent)]
+            if (remoteDelAt != null && (lastSyncMillis == 0L || remoteDelAt > lastSyncMillis)) {
+                futureEventRepository.delete(localEvent.id)
+            }
+        }
+
         var addedCollections = 0
         payload.collections.forEach { c ->
-            if (!collectionRepository.existsByName(c.name.value)) {
+            if (!mergedDeletedCols.containsKey(c.name.value) &&
+                !collectionRepository.existsByName(c.name.value)
+            ) {
                 collectionRepository.save(c.copy(id = CollectionId(0L)))
                 addedCollections++
             }
@@ -334,7 +433,9 @@ class WebDavSyncManager(
 
         var addedTodos = 0
         payload.todos.forEach { t ->
-            if (!todoRepository.existsByName(t.name.value)) {
+            val delAt = mergedDeletedTodos[t.name.value]
+            val skippedByTombstone = delAt != null && t.createdAtMillis <= delAt
+            if (!skippedByTombstone && !todoRepository.existsByName(t.name.value)) {
                 todoRepository.save(
                     t.copy(
                         id = TodoId(0L),
@@ -360,13 +461,22 @@ class WebDavSyncManager(
             .toHashSet()
         var addedEvents = 0
         payload.futureEvents.forEach { e ->
-            if (Triple(e.title, e.targetEpochDay, e.repeatCycle) !in existingEventKeys) {
+            if (!mergedDeletedEvents.containsKey(eventKey(e)) &&
+                Triple(e.title, e.targetEpochDay, e.repeatCycle) !in existingEventKeys
+            ) {
                 futureEventRepository.save(e.copy(id = 0L))
                 addedEvents++
             }
         }
 
-        return "新增 $addedTodos 条待办、${newRecords.size} 条专注记录"
+        app.webDavDataStore.edit { editPrefs ->
+            editPrefs[Keys.TOMBSTONE_TODOS] = encodeTombstones(mergedDeletedTodos)
+            editPrefs[Keys.TOMBSTONE_COLLECTIONS] = encodeTombstones(mergedDeletedCols)
+            editPrefs[Keys.TOMBSTONE_EVENTS] = encodeTombstones(mergedDeletedEvents)
+        }
+
+        val deletedSuffix = if (deletedLocalTodos > 0) "、清理 $deletedLocalTodos 条已删待办" else ""
+        return "新增 $addedTodos 条待办、${newRecords.size} 条专注记录$deletedSuffix"
     }
 
     private suspend fun overwriteLocalWithPayload(payload: BackupPayload): String {
@@ -402,7 +512,68 @@ class WebDavSyncManager(
             futureEventRepository.save(e.copy(id = 0L))
         }
 
+        val now = System.currentTimeMillis()
+        app.webDavDataStore.edit { editPrefs ->
+            editPrefs[Keys.TOMBSTONE_TODOS] = encodeTombstones(pruneTombstones(payload.deletedTodos, now))
+            editPrefs[Keys.TOMBSTONE_COLLECTIONS] = encodeTombstones(pruneTombstones(payload.deletedCollections, now))
+            editPrefs[Keys.TOMBSTONE_EVENTS] = encodeTombstones(pruneTombstones(payload.deletedEvents, now))
+        }
+
         return "${payload.todos.size} 条待办 · ${payload.records.size} 条记录"
+    }
+
+    private suspend fun updateTombstoneMap(
+        key: Preferences.Key<String>,
+        mutate: (MutableMap<String, Long>) -> Unit
+    ) {
+        val now = System.currentTimeMillis()
+        app.webDavDataStore.edit { prefs ->
+            val map = pruneTombstones(decodeTombstones(prefs[key]), now).toMutableMap()
+            mutate(map)
+            prefs[key] = encodeTombstones(map)
+        }
+    }
+
+    private fun mergeTombstones(
+        local: Map<String, Long>,
+        remote: Map<String, Long>,
+        nowMillis: Long
+    ): MutableMap<String, Long> {
+        val merged = pruneTombstones(local, nowMillis).toMutableMap()
+        pruneTombstones(remote, nowMillis).forEach { (k, v) ->
+            merged[k] = maxOf(merged[k] ?: 0L, v)
+        }
+        return merged
+    }
+
+    private fun pruneTombstones(map: Map<String, Long>, nowMillis: Long): Map<String, Long> {
+        val cutoff = nowMillis - TOMBSTONE_RETENTION_MILLIS
+        return map.filterValues { it > cutoff }
+    }
+
+    private fun decodeTombstones(raw: String?): Map<String, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val obj = JSONObject(raw)
+            val result = linkedMapOf<String, Long>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = obj.optLong(k, 0L)
+                if (k.isNotBlank() && v > 0L) result[k] = v
+            }
+            result
+        }.getOrDefault(emptyMap())
+    }
+
+    private fun encodeTombstones(map: Map<String, Long>): String =
+        JSONObject().apply { map.forEach { (k, v) -> put(k, v) } }.toString()
+
+    private fun eventKey(event: FutureEvent): String =
+        "${event.title.trim()}|${event.targetEpochDay}|${event.repeatCycle.name}"
+
+    companion object {
+        private const val TOMBSTONE_RETENTION_MILLIS = 90L * 24L * 60L * 60L * 1000L
     }
 
     private suspend fun recordSyncOutcome(status: String) {

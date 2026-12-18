@@ -20,7 +20,10 @@ data class BackupPayload(
     val todos: List<TodoItem>,
     val collections: List<TodoCollection>,
     val records: List<FocusRecord>,
-    val futureEvents: List<FutureEvent>
+    val futureEvents: List<FutureEvent>,
+    val deletedTodos: Map<String, Long> = emptyMap(),
+    val deletedCollections: Map<String, Long> = emptyMap(),
+    val deletedEvents: Map<String, Long> = emptyMap()
 )
 
 data class TtPackManifest(
@@ -112,6 +115,9 @@ object BackupCodec {
                 put("isCompletedToday", t.isCompletedToday)
                 put("cardBgResIndex", t.cardBgResIndex)
                 put("createdAtMillis", t.createdAtMillis)
+                put("estimatedPomodoros", t.estimatedPomodoros)
+                put("completedPomodoros", t.completedPomodoros)
+                put("priority", t.priority)
             })
         }
         root.put("todos", todosArr)
@@ -145,7 +151,34 @@ object BackupCodec {
         }
         root.put("futureEvents", evArr)
 
+        if (payload.deletedTodos.isNotEmpty() || payload.deletedCollections.isNotEmpty() || payload.deletedEvents.isNotEmpty()) {
+            root.put("tombstones", JSONObject().apply {
+                put("todos", encodeLongMap(payload.deletedTodos))
+                put("collections", encodeLongMap(payload.deletedCollections))
+                put("events", encodeLongMap(payload.deletedEvents))
+            })
+        }
+
         return root.toString(2)
+    }
+
+    private fun encodeLongMap(map: Map<String, Long>): JSONObject =
+        JSONObject().apply {
+            map.forEach { (k, v) -> put(k, v) }
+        }
+
+    private fun decodeLongMap(obj: JSONObject?): Map<String, Long> {
+        if (obj == null) return emptyMap()
+        val result = linkedMapOf<String, Long>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val v = obj.optLong(k, 0L)
+            if (k.isNotBlank() && v > 0L) {
+                result[k] = v
+            }
+        }
+        return result
     }
 
     fun decodeBackupJson(jsonText: String): BackupPayload {
@@ -205,7 +238,10 @@ object BackupCodec {
                     hideNextDayAfterComplete = o.optBoolean("hideNextDayAfterComplete", false),
                     isCompletedToday = o.optBoolean("isCompletedToday", false),
                     cardBgResIndex = o.optInt("cardBgResIndex", 0),
-                    createdAtMillis = o.optLong("createdAtMillis", 0L)
+                    createdAtMillis = o.optLong("createdAtMillis", 0L),
+                    estimatedPomodoros = o.optInt("estimatedPomodoros", 0),
+                    completedPomodoros = o.optInt("completedPomodoros", 0),
+                    priority = o.optInt("priority", 0)
                 )
             )
         }
@@ -247,7 +283,16 @@ object BackupCodec {
             )
         }
 
-        return BackupPayload(todos, collections, records, events)
+        val tombstonesObj = root.optJSONObject("tombstones")
+        return BackupPayload(
+            todos = todos,
+            collections = collections,
+            records = records,
+            futureEvents = events,
+            deletedTodos = decodeLongMap(tombstonesObj?.optJSONObject("todos")),
+            deletedCollections = decodeLongMap(tombstonesObj?.optJSONObject("collections")),
+            deletedEvents = decodeLongMap(tombstonesObj?.optJSONObject("events"))
+        )
     }
 
     fun exportCsv(records: List<FocusRecord>): String {

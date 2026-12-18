@@ -27,7 +27,10 @@ class BackupCodecTest {
                     id = TodoId(1L),
                     name = TodoName.create("高数刷题").getOrThrow(),
                     timingMode = TimingMode.Countdown(45),
-                    kind = TodoKind.Normal
+                    kind = TodoKind.Normal,
+                    estimatedPomodoros = 3,
+                    completedPomodoros = 1,
+                    priority = 2
                 )
             ),
             collections = listOf(
@@ -43,17 +46,35 @@ class BackupCodecTest {
             ),
             futureEvents = listOf(
                 FutureEvent(1L, "初试", "", 20100L, 0xFFE91E63.toInt())
-            )
+            ),
+            deletedTodos = mapOf("atom" to 1797565000000L),
+            deletedCollections = mapOf("旧分组" to 1797564000000L),
+            deletedEvents = mapOf("旧日程|20000|NONE" to 1797563000000L)
         )
 
         val json = BackupCodec.encodeBackupJson(payload)
         val decoded = BackupCodec.decodeBackupJson(json)
         assertEquals(1, decoded.todos.size)
         assertEquals("高数刷题", decoded.todos[0].name.value)
+        assertEquals(3, decoded.todos[0].estimatedPomodoros)
+        assertEquals(1, decoded.todos[0].completedPomodoros)
+        assertEquals(2, decoded.todos[0].priority)
         assertEquals(1, decoded.collections.size)
         assertEquals("考研冲刺", decoded.collections[0].name.value)
         assertEquals(1, decoded.records.size)
         assertEquals(1, decoded.futureEvents.size)
+        assertEquals(1797565000000L, decoded.deletedTodos["atom"])
+        assertEquals(1797564000000L, decoded.deletedCollections["旧分组"])
+        assertEquals(1797563000000L, decoded.deletedEvents["旧日程|20000|NONE"])
+    }
+
+    @Test
+    fun `decodes legacy tdbak without tombstones cleanly`() {
+        val legacyJson = """{"version":1,"collections":[],"todos":[],"records":[],"futureEvents":[]}"""
+        val decoded = BackupCodec.decodeBackupJson(legacyJson)
+        assertTrue(decoded.deletedTodos.isEmpty())
+        assertTrue(decoded.deletedCollections.isEmpty())
+        assertTrue(decoded.deletedEvents.isEmpty())
     }
 
     @Test

@@ -88,8 +88,10 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
                 estimatedPomodoros = estimatedPomodoros,
                 priority = priority
             )
-            result.onSuccess { onSuccess() }
-                .onFailure { _errorMessage.value = it.message ?: "创建失败" }
+            result.onSuccess {
+                container.webDavSyncManager.clearTodoDeleted(rawName.trim())
+                onSuccess()
+            }.onFailure { _errorMessage.value = it.message ?: "创建失败" }
         }
     }
 
@@ -110,6 +112,7 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
                     serialExecution = serialExecution
                 )
             )
+            container.webDavSyncManager.clearCollectionDeleted(validName.value)
             onSuccess()
         }
     }
@@ -201,17 +204,35 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
                 estimatedPomodoros = estimatedPomodoros,
                 priority = priority
             )
-            result.onSuccess { onSuccess() }
-                .onFailure { _errorMessage.value = it.message ?: "更新失败" }
+            result.onSuccess {
+                val newTrimmed = rawName.trim()
+                if (existing.name.value != newTrimmed) {
+                    container.webDavSyncManager.recordTodoDeleted(existing.name.value)
+                }
+                container.webDavSyncManager.clearTodoDeleted(newTrimmed)
+                onSuccess()
+            }.onFailure { _errorMessage.value = it.message ?: "更新失败" }
         }
     }
 
     fun deleteTodo(id: TodoId) {
-        viewModelScope.launch { container.todoRepository.delete(id) }
+        viewModelScope.launch {
+            val existing = container.todoRepository.findById(id)
+            if (existing != null) {
+                container.webDavSyncManager.recordTodoDeleted(existing.name.value)
+            }
+            container.todoRepository.delete(id)
+        }
     }
 
     fun deleteCollection(id: CollectionId) {
-        viewModelScope.launch { container.collectionRepository.delete(id) }
+        viewModelScope.launch {
+            val existing = collections.value.firstOrNull { it.id == id }
+            if (existing != null) {
+                container.webDavSyncManager.recordCollectionDeleted(existing.name.value)
+            }
+            container.collectionRepository.delete(id)
+        }
     }
 
     fun clearError() {
@@ -240,12 +261,19 @@ class TodoViewModel(private val container: AppContainer) : ViewModel() {
                     repeatCycle = repeatCycle
                 )
             )
+            container.webDavSyncManager.clearEventDeleted(title, targetEpochDay, repeatCycle.name)
             onSuccess()
         }
     }
 
     fun deleteFutureEvent(id: Long) {
-        viewModelScope.launch { container.futureEventRepository.delete(id) }
+        viewModelScope.launch {
+            val existing = futureEvents.value.firstOrNull { it.id == id }
+            if (existing != null) {
+                container.webDavSyncManager.recordEventDeleted(existing)
+            }
+            container.futureEventRepository.delete(id)
+        }
     }
 
     class Factory(private val container: AppContainer) : ViewModelProvider.Factory {
